@@ -82,15 +82,18 @@ Le travail est organisé en plusieurs étapes :
 
 ## 6. Modèles étudiés
 
-Les modèles présents dans le projet comprennent :
+Les algorithmes de classification évalués sont :
 
+- Zero-R (modèle de référence)
 - Decision Tree
 - Random Forest
+- Random Forest Optimized (GridSearchCV)
 - K-Nearest Neighbors (KNN)
 - Logistic Regression
 - Naive Bayes
+- Support Vector Machine (SVM)
 
-Les modèles supplémentaires et les méthodes d'optimisation seront documentés après leur intégration et leur validation.
+L'optimisation des hyperparamètres et la validation croisée imbriquée sont utilisées pour évaluer les modèles.
 
 ## 7. Application interactive
 
@@ -103,34 +106,61 @@ L'application développée avec Streamlit propose plusieurs fonctionnalités :
 
 ## 8. Résultats expérimentaux
 
-Cette section sera complétée avec les résultats obtenus après l'évaluation finale des modèles.
+### 8.1 Évaluation par validation croisée
 
-Les éléments présentés comprendront notamment :
+Les modèles ont été évalués avec une validation croisée stratifiée à 5 plis. Les performances sont présentées sous forme de moyenne et d'écart-type.
 
-- Les métriques de performance : Accuracy, Precision, Recall et F1-score.
-- Les matrices de confusion.
-- La comparaison des modèles.
-- Les résultats de la validation croisée.
-- Les résultats de l'optimisation des hyperparamètres.
-- Les analyses et tests statistiques réalisés.
+| Modèle | Accuracy | Precision | Recall | F1-score |
+|---|---:|---:|---:|---:|
+| Random Forest | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
+| Random Forest Optimized (Nested CV) | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
+| SVM | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
+| Decision Tree | 0.9999 ± 0.0002 | 0.9999 ± 0.0002 | 0.9999 ± 0.0002 | 0.9999 ± 0.0002 |
+| KNN | 0.9994 ± 0.0004 | 0.9994 ± 0.0004 | 0.9994 ± 0.0004 | 0.9994 ± 0.0004 |
+| Logistic Regression | 0.9983 ± 0.0005 | 0.9983 ± 0.0005 | 0.9983 ± 0.0005 | 0.9983 ± 0.0005 |
+| Naive Bayes | 0.9481 ± 0.0016 | 0.9538 ± 0.0013 | 0.9481 ± 0.0016 | 0.9484 ± 0.0016 |
+| Zero-R | 0.5833 ± 0.0000 | 0.3403 ± 0.0000 | 0.5833 ± 0.0000 | 0.4298 ± 0.0000 |
+
+### 8.2 Optimisation des hyperparamètres
+
+Une recherche par grille (GridSearchCV) a été utilisée pour optimiser le modèle Random Forest. Une validation croisée imbriquée (Nested Cross-Validation) a également été mise en place afin d'évaluer les performances tout en séparant la sélection des hyperparamètres de l'évaluation.
+
+### 8.3 Analyses statistiques
+
+Des analyses statistiques ont été réalisées pour étudier les différences de comportement entre les classes et les profils de navigation. Elles comprennent notamment le test de Mann-Whitney et le test de Kruskal-Wallis, complétés par des comparaisons post-hoc.
+
+### 8.4 Interprétation
+
+Les résultats montrent des performances très élevées pour plusieurs modèles. Zero-R sert de référence et permet de constater le gain obtenu par les modèles entraînés.
+
+Ces scores doivent être interprétés avec prudence et replacés dans le contexte du jeu de données. Des performances proches de 100 % justifient notamment une vérification approfondie des variables explicatives et de la capacité de généralisation sur des données indépendantes.
 
 ## 9. Organisation du groupe
 
-| Code étudiant | Responsabilités | Contributions |
-|---|---|---|
-| siad024 | À compléter | À compléter |
-| Membre 2 | À compléter | À compléter |
-| Membre 3 | À compléter | À compléter |
-| Membre 4 | À compléter | À compléter |
-| Membre 5 | À compléter | À compléter |
+| Code étudiant / GitHub | Rôle |
+|---|---|
+| SIAD05 | Chef d'équipe (Leader) |
+| RSD024 | Membre |
+| SIAD13 | Membre |
+| SIAD06 | Membre |
+| SIAD24 | Membre |
 
 ## 10. Source des données
+Nom du dataset : Bot Sessions
 
-- Nom du dataset : À compléter
-- Source : À compléter
-- Nombre d'observations : À vérifier
-- Nombre de variables : À vérifier
-- Variable cible : À préciser
+Fichier : data/bot_sessions.csv
+
+Source : Fichier de données fourni dans le projet (provenance externe non documentée).
+
+Nombre d'observations : 30 000
+
+Nombre de variables : 17
+
+Variable cible principale : label
+
+Variable descriptive des profils : profile
+
+Le jeu de données permet de distinguer les sessions humaines des sessions automatisées à partir de leur comportement de navigation Web.
 
 ## 11. Technologies utilisées
 
@@ -143,6 +173,16 @@ Les éléments présentés comprendront notamment :
 
 ## 12. Auteurs
 
-Projet académique réalisé dans le cadre du module Data Mining.
+Projet académique réalisé en groupe dans le cadre du module Data Mining.
 
-Les membres du groupe sont identifiés par leurs codes étudiants dans ce dépôt.
+Membres du groupe :
+
+SIAD05
+
+RSD024
+
+SIAD13
+
+SIAD06
+
+SIAD24
