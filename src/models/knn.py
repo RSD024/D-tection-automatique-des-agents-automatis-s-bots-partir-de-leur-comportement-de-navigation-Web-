@@ -5,7 +5,7 @@ import os
 from sklearn.neighbors import KNeighborsClassifier
 
 # Charger modele1
-train = pd.read_csv("data/dataClean/modele1/train.csv")
+train = pd.read_csv("data/processed/modele1/train.csv")
 
 # Séparer les variables
 X_train = train.drop(columns=["label"])

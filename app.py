@@ -1,20 +1,29 @@
-"""
-Dashboard Streamlit — Détection & classification de sessions de bots
-====================================================================
-Modèle 1 : binaire (label 0/1)         -> train.csv / test.csv
-Modèle 2 : multi-classe (profile)      -> train (1).csv / test (1).csv
 
-Lancement :  streamlit run app.py
 """
+Dashboard Streamlit — Détection et classification de sessions de bots
+======================================================================
+
+Modèle 1 : classification binaire (label 0/1)
+Modèle 2 : classification multi-classe (profile)
+
+Lancement :
+    streamlit run app.py
+"""
+
 from __future__ import annotations
 
 import io
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
+
+from scipy.stats import gaussian_kde
+
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
@@ -24,9 +33,11 @@ from sklearn.metrics import (
     recall_score,
 )
 
-# --------------------------------------------------------------------------
+
+# ============================================================
 # 0. CONFIGURATION
-# --------------------------------------------------------------------------
+# ============================================================
+
 st.set_page_config(
     page_title="Bot Sessions Dashboard",
     page_icon="🤖",
@@ -34,16 +45,16 @@ st.set_page_config(
 )
 
 BASE = Path(__file__).resolve().parent
-# Dossiers dans lesquels on cherche les fichiers (modifiable avec l'équipe)
+
 SEARCH_DIRS = [
     BASE,
     BASE / "data",
     BASE / "models",
     BASE / "results",
+    BASE / "data" / "dataClean",
     Path.cwd(),
 ]
 
-# 11 variables d'entrée, ORDRE STRICT
 FEATURES = [
     "request_count",
     "distinct_paths",
@@ -57,6 +68,7 @@ FEATURES = [
     "max_depth",
     "distinct_depths",
 ]
+
 INT_FEATURES = {
     "request_count",
     "distinct_paths",
@@ -64,7 +76,6 @@ INT_FEATURES = {
     "distinct_depths",
 }
 
-# (min, max, défaut "réaliste") pour les widgets de prédiction
 RANGES = {
     "request_count": (1, 300, 24),
     "distinct_paths": (1, 100, 8),
@@ -80,68 +91,76 @@ RANGES = {
 }
 
 PRESETS = {
-    "🧑 Session type humaine": dict(
-        request_count=20,
-        distinct_paths=12,
-        path_entropy=3.2,
-        static_asset_ratio=0.35,
-        error_rate=0.0,
-        not_found_rate=0.0,
-        auth_failure_rate=0.0,
-        requests_per_minute=6.0,
-        interval_cv=1.3,
-        max_depth=3,
-        distinct_depths=3,
-    ),
-    "🔎 Session type scanner": dict(
-        request_count=80,
-        distinct_paths=40,
-        path_entropy=5.2,
-        static_asset_ratio=0.0,
-        error_rate=0.6,
-        not_found_rate=0.55,
-        auth_failure_rate=0.0,
-        requests_per_minute=300.0,
-        interval_cv=0.3,
-        max_depth=3,
-        distinct_depths=4,
-    ),
-    "🔐 Session type brute-force": dict(
-        request_count=100,
-        distinct_paths=2,
-        path_entropy=0.5,
-        static_asset_ratio=0.0,
-        error_rate=0.9,
-        not_found_rate=0.0,
-        auth_failure_rate=0.9,
-        requests_per_minute=400.0,
-        interval_cv=0.05,
-        max_depth=1,
-        distinct_depths=1,
-    ),
+    "🧑 Session type humaine": {
+        "request_count": 20,
+        "distinct_paths": 12,
+        "path_entropy": 3.2,
+        "static_asset_ratio": 0.35,
+        "error_rate": 0.0,
+        "not_found_rate": 0.0,
+        "auth_failure_rate": 0.0,
+        "requests_per_minute": 6.0,
+        "interval_cv": 1.3,
+        "max_depth": 3,
+        "distinct_depths": 3,
+    },
+
+    "🔎 Session type scanner": {
+        "request_count": 80,
+        "distinct_paths": 40,
+        "path_entropy": 5.2,
+        "static_asset_ratio": 0.0,
+        "error_rate": 0.6,
+        "not_found_rate": 0.55,
+        "auth_failure_rate": 0.0,
+        "requests_per_minute": 300.0,
+        "interval_cv": 0.3,
+        "max_depth": 3,
+        "distinct_depths": 4,
+    },
+
+    "🔐 Session type brute-force": {
+        "request_count": 100,
+        "distinct_paths": 2,
+        "path_entropy": 0.5,
+        "static_asset_ratio": 0.0,
+        "error_rate": 0.9,
+        "not_found_rate": 0.0,
+        "auth_failure_rate": 0.9,
+        "requests_per_minute": 400.0,
+        "interval_cv": 0.05,
+        "max_depth": 1,
+        "distinct_depths": 1,
+    },
 }
 
-# Noms de fichiers attendus (le premier trouvé est utilisé)
 FILES = {
     "raw": ["bot_sessions.csv"],
     "train_m1": ["train.csv"],
     "test_m1": ["test.csv"],
     "train_m2": ["train (1).csv", "train_1.csv"],
     "test_m2": ["test (1).csv", "test_1.csv"],
-    "results": ["evaluation_results.csv", "results/evaluation_results.csv"],
+    "results": [
+        "evaluation_results.csv",
+        "results/evaluation_results.csv",
+    ],
 }
 
 
-# --------------------------------------------------------------------------
-# 1. UTILITAIRES DE CHARGEMENT (robustes aux fichiers manquants)
-# --------------------------------------------------------------------------
+# ============================================================
+# 1. UTILITAIRES DE CHARGEMENT
+# ============================================================
+
 def find_file(names: list[str]) -> Path | None:
-    """Cherche un fichier dans les dossiers usuels ; None si introuvable."""
-    for d in SEARCH_DIRS:
-        for n in names:
-            p = d / n
-            if p.is_file():
-                return p
+    """Recherche un fichier dans les dossiers du projet."""
+
+    for directory in SEARCH_DIRS:
+        for name in names:
+            path = directory / name
+
+            if path.is_file():
+                return path
+
     return None
 
 
@@ -156,12 +175,19 @@ def read_csv_bytes(data: bytes) -> pd.DataFrame:
 
 
 def get_dataset(key: str) -> pd.DataFrame | None:
-    """Charge un CSV : chemin auto -> sinon upload manuel -> sinon None."""
-    up = st.session_state.get(f"upload_{key}")
-    if up is not None:
-        return read_csv_bytes(up.getvalue())
-    p = find_file(FILES[key])
-    return read_csv_path(str(p)) if p else None
+    """Charge un CSV depuis le projet ou depuis un upload."""
+
+    uploaded = st.session_state.get(f"upload_{key}")
+
+    if uploaded is not None:
+        return read_csv_bytes(uploaded.getvalue())
+
+    path = find_file(FILES[key])
+
+    if path is not None:
+        return read_csv_path(str(path))
+
+    return None
 
 
 @st.cache_resource(show_spinner=False)
@@ -175,80 +201,144 @@ def load_model_bytes(data: bytes):
 
 
 def discover_models() -> list[Path]:
-    found: list[Path] = []
-    for d in SEARCH_DIRS:
-        if d.is_dir():
-            for ext in ("*.pkl", "*.joblib"):
-                found += list(d.glob(ext))
+    """Recherche les modèles sauvegardés."""
+
+    found = []
+
+    for directory in SEARCH_DIRS:
+        if directory.is_dir():
+            for extension in ("*.pkl", "*.joblib"):
+                found.extend(directory.glob(extension))
+
     return list(dict.fromkeys(found))
 
 
 def get_model_classes(model):
+    """Récupère les classes du modèle ou du dernier estimateur."""
+
     classes = getattr(model, "classes_", None)
+
     if classes is None and hasattr(model, "steps"):
         classes = getattr(model.steps[-1][1], "classes_", None)
+
     return classes
 
 
 def model_task(model) -> str | None:
-    """'binary' si les classes sont {0,1}, 'multi' sinon, None si inconnu."""
+    """Détermine si le modèle est binaire ou multi-classe."""
+
     classes = get_model_classes(model)
+
     if classes is None:
         return None
-    return "binary" if set(map(str, classes)) <= {"0", "1"} else "multi"
+
+    return (
+        "binary"
+        if set(map(str, classes)) <= {"0", "1"}
+        else "multi"
+    )
 
 
-@st.cache_resource(show_spinner="Entraînement du modèle démo…")
+@st.cache_resource(show_spinner="Entraînement du modèle démo...")
 def train_demo_model(_df: pd.DataFrame):
-    """Mode démo : RandomForest rapide sur le jeu d'entraînement fourni."""
-    X, y = _df[FEATURES], _df.iloc[:, -1]
-    return RandomForestClassifier(
-        n_estimators=150, n_jobs=-1, random_state=42
-    ).fit(X, y)
+    """Entraîne un Random Forest de démonstration."""
+
+    X = _df[FEATURES]
+    y = _df.iloc[:, -1]
+
+    model = RandomForestClassifier(
+        n_estimators=150,
+        n_jobs=-1,
+        random_state=42,
+    )
+
+    return model.fit(X, y)
 
 
 def split_xy(df: pd.DataFrame):
-    """Features dans l'ordre strict + cible (dernière colonne)."""
-    return df[FEATURES], df.iloc[:, -1]
+    """Sépare les variables explicatives et la cible."""
+
+    X = df[FEATURES]
+    y = df.iloc[:, -1]
+
+    return X, y
 
 
 def compute_metrics(y_true, y_pred, task: str) -> dict:
+    """Calcule les métriques de classification."""
+
     yt = pd.Series(y_true).astype(str)
     yp = pd.Series(y_pred).astype(str)
+
     if task == "binary":
-        kw = dict(average="binary", pos_label="1", zero_division=0)
+        options = {
+            "average": "binary",
+            "pos_label": "1",
+            "zero_division": 0,
+        }
         f1_label = "F1"
     else:
-        kw = dict(average="macro", zero_division=0)
+        options = {
+            "average": "macro",
+            "zero_division": 0,
+        }
         f1_label = "F1 macro"
+
     return {
         "Accuracy": accuracy_score(yt, yp),
-        "Précision": precision_score(yt, yp, **kw),
-        "Rappel": recall_score(yt, yp, **kw),
-        f1_label: f1_score(yt, yp, **kw),
+        "Précision": precision_score(yt, yp, **options),
+        "Rappel": recall_score(yt, yp, **options),
+        f1_label: f1_score(yt, yp, **options),
     }
 
 
 def plot_confusion(y_true, y_pred, title: str):
+    """Construit une matrice de confusion."""
+
     yt = pd.Series(y_true).astype(str)
     yp = pd.Series(y_pred).astype(str)
+
     labels = sorted(set(yt) | set(yp))
-    cm = confusion_matrix(yt, yp, labels=labels)
+
+    cm = confusion_matrix(
+        yt,
+        yp,
+        labels=labels,
+    )
+
     return px.imshow(
         cm,
         x=labels,
         y=labels,
         text_auto=True,
         color_continuous_scale="Blues",
-        labels=dict(x="Prédit", y="Réel", color="Sessions"),
+        labels={
+            "x": "Prédit",
+            "y": "Réel",
+            "color": "Sessions",
+        },
         title=title,
     )
 
 
-# --------------------------------------------------------------------------
-# 2. BARRE LATÉRALE : navigation + gestion des fichiers
-# --------------------------------------------------------------------------
+def missing_warning(name: str):
+    st.warning(
+        f"⚠️ **{name}** introuvable. "
+        "Placez-le à côté de app.py, dans data/, models/ "
+        "ou results/, ou importez-le dans la barre latérale."
+    )
+
+
+def fmt_int(number: int) -> str:
+    return f"{number:,}".replace(",", " ")
+
+
+# ============================================================
+# 2. BARRE LATÉRALE
+# ============================================================
+
 st.sidebar.title("🤖 Bot Sessions")
+
 page = st.sidebar.radio(
     "Navigation",
     [
@@ -259,10 +349,17 @@ page = st.sidebar.radio(
     ],
 )
 
-with st.sidebar.expander("📁 Fichiers & modèles", expanded=False):
+
+# ------------------------------------------------------------
+# Gestion des fichiers
+# ------------------------------------------------------------
+
+with st.sidebar.expander("📁 Fichiers et modèles", expanded=False):
+
     st.caption(
-        "Si un fichier n'est pas trouvé automatiquement, importez-le ici."
+        "Importez les fichiers manquants si nécessaire."
     )
+
     labels = {
         "raw": "bot_sessions.csv",
         "train_m1": "train.csv",
@@ -271,190 +368,355 @@ with st.sidebar.expander("📁 Fichiers & modèles", expanded=False):
         "test_m2": "test (1).csv",
         "results": "evaluation_results.csv",
     }
-    for k, lab in labels.items():
-        status = "✅" if find_file(FILES[k]) else "❌"
-        st.file_uploader(f"{status} {lab}", type="csv", key=f"upload_{k}")
+
+    for key, label in labels.items():
+
+        status = "✅" if find_file(FILES[key]) else "❌"
+
+        st.file_uploader(
+            f"{status} {label}",
+            type=["csv"],
+            key=f"upload_{key}",
+        )
+
+
+# Chargement des datasets
 
 raw = get_dataset("raw")
-train1, test1 = get_dataset("train_m1"), get_dataset("test_m1")
-train2, test2 = get_dataset("train_m2"), get_dataset("test_m2")
+
+train1 = get_dataset("train_m1")
+test1 = get_dataset("test_m1")
+
+train2 = get_dataset("train_m2")
+test2 = get_dataset("test_m2")
+
 results = get_dataset("results")
 
+
+# ------------------------------------------------------------
+# Sélection des modèles
+# ------------------------------------------------------------
+
 with st.sidebar.expander("🧠 Modèles", expanded=True):
+
     st.caption(
-        "Choisissez un modèle sérialisé (.pkl / .joblib) pour chaque tâche."
+        "Choisissez un modèle sauvegardé (.pkl ou .joblib)."
     )
+
     model_files = discover_models()
-    options = ["— Aucun / mode démo —"] + [str(p) for p in model_files]
+
+    options = (
+        ["— Aucun / mode démo —"]
+        + [str(path) for path in model_files]
+    )
 
     def pick_model(title: str, key: str, expected: str):
-        choice = st.selectbox(title, options, key=f"sel_{key}")
-        up = st.file_uploader(
-            f"…ou importer un modèle ({title})",
+
+        choice = st.selectbox(
+            title,
+            options,
+            key=f"sel_{key}",
+        )
+
+        uploaded = st.file_uploader(
+            f"Importer un modèle ({title})",
             type=["pkl", "joblib"],
             key=f"up_{key}",
         )
-        model, src = None, None
-        try:
-            if up is not None:
-                model, src = load_model_bytes(up.getvalue()), up.name
-            elif choice != options[0]:
-                model, src = load_model_path(choice), Path(choice).name
-        except Exception as e:
-            st.error(f"Impossible de charger le modèle : {e}")
-        if model is not None:
-            t = model_task(model)
-            if t is not None and t != expected:
-                st.warning(
-                    "Ce modèle ne semble pas correspondre à cette tâche "
-                    f"(classes : {get_model_classes(model)})."
-                )
-        return model, src
 
-    model1, src1 = pick_model("Modèle 1 — bot / non-bot", "m1", "binary")
-    model2, src2 = pick_model("Modèle 2 — profil de bot", "m2", "multi")
+        model = None
+        source = None
+
+        try:
+
+            if uploaded is not None:
+                model = load_model_bytes(uploaded.getvalue())
+                source = uploaded.name
+
+            elif choice != options[0]:
+                model = load_model_path(choice)
+                source = Path(choice).name
+
+        except Exception as error:
+            st.error(f"Impossible de charger le modèle : {error}")
+
+        if model is not None:
+
+            task = model_task(model)
+
+            if task is not None and task != expected:
+                st.warning(
+                    "Ce modèle ne semble pas correspondre "
+                    f"à la tâche attendue. Classes : "
+                    f"{get_model_classes(model)}"
+                )
+
+        return model, source
+
+    model1, src1 = pick_model(
+        "Modèle 1 — bot / non-bot",
+        "m1",
+        "binary",
+    )
+
+    model2, src2 = pick_model(
+        "Modèle 2 — profil de bot",
+        "m2",
+        "multi",
+    )
+
     use_demo = st.checkbox(
-        "Autoriser le mode démo (RandomForest entraîné à la volée)",
+        "Autoriser le mode démo",
         value=True,
     )
 
-demo1 = demo2 = False
+
+# ------------------------------------------------------------
+# Mode démonstration
+# ------------------------------------------------------------
+
+demo1 = False
+demo2 = False
+
 if (
     model1 is None
     and use_demo
     and train1 is not None
-    and set(FEATURES) <= set(train1.columns)
+    and set(FEATURES).issubset(train1.columns)
 ):
-    model1, src1, demo1 = train_demo_model(train1), "RandomForest démo", True
+    model1 = train_demo_model(train1)
+    src1 = "RandomForest démo"
+    demo1 = True
+
+
 if (
     model2 is None
     and use_demo
     and train2 is not None
-    and set(FEATURES) <= set(train2.columns)
+    and set(FEATURES).issubset(train2.columns)
 ):
-    model2, src2, demo2 = train_demo_model(train2), "RandomForest démo", True
+    model2 = train_demo_model(train2)
+    src2 = "RandomForest démo"
+    demo2 = True
 
 
-def missing_warning(name: str):
-    st.warning(
-        f"⚠️ **{name}** introuvable. Placez-le à côté de `app.py` "
-        "(ou dans `data/`, `models/`, `results/`) ou importez-le dans la "
-        "barre latérale."
+# ============================================================
+# 3. PAGE : VUE D'ENSEMBLE
+# ============================================================
+
+def page_overview():
+
+    st.title("📊 Vue d'ensemble")
+
+    st.markdown(
+        """
+        Bienvenue dans le tableau de bord de détection
+        des agents automatisés sur le Web.
+
+        Cette application permet d'explorer les sessions,
+        de comparer les modèles et de tester des prédictions.
+        """
     )
 
-
-def fmt_int(n: int) -> str:
-    return f"{n:,}".replace(",", " ")
-
-
-# --------------------------------------------------------------------------
-# 3. SECTION 1 — VUE D'ENSEMBLE
-# --------------------------------------------------------------------------
-def page_overview():
-    st.title("📊 Vue d'ensemble")
     if raw is None:
+
         missing_warning("bot_sessions.csv")
+
     else:
+
         n = len(raw)
-        n_bot = int((raw["label"] == 1).sum()) if "label" in raw else 0
+
+        n_bot = (
+            int((raw["label"] == 1).sum())
+            if "label" in raw.columns
+            else 0
+        )
+
         n_non_bot = n - n_bot
+
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Sessions totales", fmt_int(n))
+
+        c1.metric(
+            "Sessions totales",
+            fmt_int(n),
+        )
+
         c2.metric(
-            "Sessions bots (label=1)",
+            "Sessions bots",
             fmt_int(n_bot),
-            f"{n_bot / n:.1%}",
+            f"{n_bot / n:.1%}" if n else "0%",
         )
+
         c3.metric(
-            "Sessions non-bots (label=0)",
+            "Sessions non-bots",
             fmt_int(n_non_bot),
-            f"{n_non_bot / n:.1%}",
+            f"{n_non_bot / n:.1%}" if n else "0%",
         )
-        c4.metric("Colonnes", raw.shape[1])
+
+        c4.metric(
+            "Nombre de colonnes",
+            raw.shape[1],
+        )
 
         col_a, col_b = st.columns(2)
-        if "label" in raw:
-            d = (
+
+        if "label" in raw.columns:
+
+            distribution = (
                 raw["label"]
-                .map({0: "Non-bot", 1: "Bot"})
+                .map({
+                    0: "Non-bot",
+                    1: "Bot",
+                })
                 .value_counts()
                 .reset_index()
             )
-            d.columns = ["Classe", "Sessions"]
+
+            distribution.columns = [
+                "Classe",
+                "Sessions",
+            ]
+
             col_a.plotly_chart(
                 px.pie(
-                    d,
+                    distribution,
                     names="Classe",
                     values="Sessions",
                     hole=0.45,
-                    title="Bot vs non-bot",
+                    title="Répartition bots / non-bots",
                 ),
                 use_container_width=True,
             )
-        if "profile" in raw:
-            bots = raw[raw["label"] == 1] if "label" in raw else raw
-            d = bots["profile"].value_counts().reset_index()
-            d.columns = ["Profil", "Sessions"]
+
+        if "profile" in raw.columns:
+
+            bots = (
+                raw[raw["label"] == 1]
+                if "label" in raw.columns
+                else raw
+            )
+
+            profiles = (
+                bots["profile"]
+                .value_counts()
+                .reset_index()
+            )
+
+            profiles.columns = [
+                "Profil",
+                "Sessions",
+            ]
+
             col_b.plotly_chart(
                 px.bar(
-                    d,
+                    profiles,
                     x="Profil",
                     y="Sessions",
                     color="Profil",
                     text_auto=True,
-                    title="Profils de bots (bot_sessions.csv)",
+                    title="Répartition des profils de bots",
                 ),
                 use_container_width=True,
             )
 
-    st.subheader("Découpages train / test")
+    # --------------------------------------------------------
+    # Découpage train / test
+    # --------------------------------------------------------
+
+    st.subheader("Découpage des données")
+
     cols = st.columns(4)
+
     splits = [
-        ("train.csv (M1)", train1),
-        ("test.csv (M1)", test1),
-        ("train (1).csv (M2)", train2),
-        ("test (1).csv (M2)", test2),
+        ("Train M1", train1),
+        ("Test M1", test1),
+        ("Train M2", train2),
+        ("Test M2", test2),
     ]
+
     for col, (name, df) in zip(cols, splits):
-        col.metric(name, "—" if df is None else fmt_int(len(df)))
+
+        col.metric(
+            name,
+            "—" if df is None else fmt_int(len(df)),
+        )
+
+    # --------------------------------------------------------
+    # Distribution des cibles
+    # --------------------------------------------------------
+
+    st.subheader("Distribution des classes")
 
     c1, c2 = st.columns(2)
+
     for col, (name, df) in zip(
-        [c1, c2], [("Modèle 1", train1), ("Modèle 2", train2)]
+        [c1, c2],
+        [
+            ("Modèle 1", train1),
+            ("Modèle 2", train2),
+        ],
     ):
+
         if df is not None:
-            tgt = df.columns[-1]
-            d = df[tgt].value_counts().reset_index()
-            d.columns = [tgt, "Sessions"]
-            d[tgt] = d[tgt].astype(str)
+
+            target = df.columns[-1]
+
+            distribution = (
+                df[target]
+                .value_counts()
+                .reset_index()
+            )
+
+            distribution.columns = [
+                target,
+                "Sessions",
+            ]
+
+            distribution[target] = (
+                distribution[target].astype(str)
+            )
+
             col.plotly_chart(
                 px.bar(
-                    d,
-                    x=tgt,
+                    distribution,
+                    x=target,
                     y="Sessions",
+                    color=target,
                     text_auto=True,
-                    color=tgt,
-                    title=f"{name} — cible « {tgt} » (train)",
+                    title=f"{name} — distribution de {target}",
                 ),
                 use_container_width=True,
             )
 
-    st.subheader("Métriques globales (evaluation_results.csv)")
+    # --------------------------------------------------------
+    # Résultats
+    # --------------------------------------------------------
+
+    st.subheader("Résultats globaux des modèles")
+
     if results is None:
+
         st.info(
-            "Aucun fichier de résultats : lancez `evaluation.py` ou "
-            "importez-le dans la barre latérale. Les métriques calculées en "
-            "direct sont disponibles dans « Performances des modèles »."
+            "Aucun fichier evaluation_results.csv trouvé. "
+            "Lancez le script d'évaluation ou importez les résultats."
         )
+
     else:
-        st.dataframe(results, use_container_width=True)
+
+        st.dataframe(
+            results,
+            use_container_width=True,
+        )
 
 
-# --------------------------------------------------------------------------
-# 4. SECTION 2 — EXPLORATION
-# --------------------------------------------------------------------------
+# ============================================================
+# 4. PAGE : EXPLORATION DES DONNÉES
+# ============================================================
+
 def page_explore():
+
     st.title("🔍 Exploration visuelle")
+
     datasets = {
         "bot_sessions.csv (brut)": raw,
         "train.csv (M1)": train1,
@@ -462,314 +724,950 @@ def page_explore():
         "train (1).csv (M2)": train2,
         "test (1).csv (M2)": test2,
     }
-    available = {k: v for k, v in datasets.items() if v is not None}
+
+    available = {
+        name: df
+        for name, df in datasets.items()
+        if df is not None
+    }
+
     if not available:
         missing_warning("aucun jeu de données")
         return
 
+    # --------------------------------------------------------
+    # Sélection du dataset
+    # --------------------------------------------------------
+
     c1, c2 = st.columns([2, 3])
-    name = c1.selectbox("Jeu de données", list(available))
+
+    name = c1.selectbox(
+        "Choisir un jeu de données",
+        list(available.keys()),
+    )
+
     df = available[name].copy()
 
-    filt_col = next(
-        (c for c in ("label", "profile") if c in df.columns), df.columns[-1]
-    )
-    if filt_col in df.columns and df[filt_col].nunique() <= 10:
-        vals = sorted(df[filt_col].astype(str).unique())
-        sel = c2.multiselect(f"Filtrer par « {filt_col} »", vals, default=vals)
-        df = df[df[filt_col].astype(str).isin(sel)]
-    if "profile" in df.columns and filt_col != "profile":
-        vals = sorted(df["profile"].dropna().astype(str).unique())
-        sel_p = st.multiselect("Filtrer par profil", vals, default=vals)
-        df = df[df["profile"].astype(str).isin(sel_p) | df["profile"].isna()]
+    # --------------------------------------------------------
+    # Filtres interactifs
+    # --------------------------------------------------------
 
-    st.caption(f"{fmt_int(len(df))} lignes après filtrage")
+    filt_col = next(
+        (
+            column
+            for column in ("label", "profile")
+            if column in df.columns
+        ),
+        None,
+    )
+
+    if filt_col is not None and df[filt_col].nunique() <= 20:
+
+        values = sorted(
+            df[filt_col].dropna().astype(str).unique()
+        )
+
+        selected = c2.multiselect(
+            f"Filtrer par {filt_col}",
+            values,
+            default=values,
+        )
+
+        df = df[
+            df[filt_col].astype(str).isin(selected)
+        ]
+
+    if "profile" in df.columns and filt_col != "profile":
+
+        profiles = sorted(
+            df["profile"].dropna().astype(str).unique()
+        )
+
+        selected_profiles = st.multiselect(
+            "Filtrer par profil",
+            profiles,
+            default=profiles,
+        )
+
+        df = df[
+            df["profile"].astype(str).isin(selected_profiles)
+            | df["profile"].isna()
+        ]
+
+    st.caption(
+        f"{fmt_int(len(df))} lignes après filtrage"
+    )
+
     if df.empty:
         st.warning("Aucune ligne ne correspond aux filtres.")
         return
 
-    t_ov, t_dist, t_cmp, t_corr = st.tabs([
-        "Aperçu & stats",
-        "Distributions",
-        "Comparaison par classe",
-        "Corrélations",
+    # --------------------------------------------------------
+    # Identification des variables
+    # --------------------------------------------------------
+
+    num_cols = df.select_dtypes(
+        include="number"
+    ).columns.tolist()
+
+    cat_cols = df.select_dtypes(
+        include=["object", "category", "bool"]
+    ).columns.tolist()
+
+    if not num_cols:
+        st.warning("Aucune variable numérique disponible.")
+        return
+
+    # --------------------------------------------------------
+    # Onglets
+    # --------------------------------------------------------
+
+    tabs = st.tabs([
+        "📋 Aperçu et statistiques",
+        "❓ Valeurs manquantes",
+        "📈 Distributions et KDE",
+        "🏷️ Variables catégorielles",
+        "⚖️ Comparaison par classe",
+        "🔥 Corrélations",
     ])
-    num_cols = (
-        [c for c in FEATURES if c in df.columns]
-        or df.select_dtypes("number").columns.tolist()
-    )
-    target = filt_col if filt_col in df.columns else None
 
-    with t_ov:
-        st.dataframe(df.head(200), use_container_width=True)
-        st.subheader("Statistiques descriptives")
-        st.dataframe(df[num_cols].describe().T, use_container_width=True)
+    # ========================================================
+    # ONGLET 1 : APERÇU ET STATISTIQUES
+    # ========================================================
 
-    with t_dist:
-        feat = st.selectbox("Variable", num_cols)
-        bins = st.slider("Nombre de classes (bins)", 10, 100, 40)
-        color = target if target and df[target].nunique() <= 10 else None
-        plot_df = df.assign(**{color: df[color].astype(str)}) if color else df
-        st.plotly_chart(
-            px.histogram(
-                plot_df,
-                x=feat,
-                color=color,
-                nbins=bins,
-                barmode="overlay",
-                opacity=0.7,
-                title=f"Distribution de {feat}",
-            ),
+    with tabs[0]:
+
+        st.subheader("Aperçu des données")
+
+        st.dataframe(
+            df.head(200),
             use_container_width=True,
         )
 
-    with t_cmp:
-        if target is None or df[target].nunique() > 10:
-            st.info("Pas de colonne cible exploitable pour ce jeu de données.")
-        else:
-            feat2 = st.selectbox(
-                "Variable à comparer", num_cols, key="box_feat"
+        st.subheader("Statistiques descriptives")
+
+        st.dataframe(
+            df[num_cols].describe().T,
+            use_container_width=True,
+        )
+
+        st.subheader("Informations générales")
+
+        c1, c2, c3 = st.columns(3)
+
+        c1.metric(
+            "Nombre de lignes",
+            fmt_int(len(df)),
+        )
+
+        c2.metric(
+            "Nombre de colonnes",
+            len(df.columns),
+        )
+
+        c3.metric(
+            "Doublons",
+            fmt_int(int(df.duplicated().sum())),
+        )
+
+    # ========================================================
+    # ONGLET 2 : VALEURS MANQUANTES
+    # ========================================================
+
+    with tabs[1]:
+
+        st.subheader("Analyse des valeurs manquantes")
+
+        missing = df.isna().sum()
+
+        missing_pct = (
+            missing / len(df) * 100
+        ).round(2)
+
+        missing_df = pd.DataFrame({
+            "Variable": missing.index,
+            "Valeurs manquantes": missing.values,
+            "Pourcentage (%)": missing_pct.values,
+        })
+
+        missing_df = missing_df.sort_values(
+            "Pourcentage (%)",
+            ascending=False,
+        )
+
+        total_missing = int(missing.sum())
+
+        total_cells = df.size
+
+        global_rate = (
+            total_missing / total_cells * 100
+            if total_cells > 0
+            else 0
+        )
+
+        c1, c2 = st.columns(2)
+
+        c1.metric(
+            "Cellules manquantes",
+            fmt_int(total_missing),
+        )
+
+        c2.metric(
+            "Taux global",
+            f"{global_rate:.2f}%",
+        )
+
+        st.dataframe(
+            missing_df,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        if total_missing == 0:
+
+            st.success(
+                "Aucune valeur manquante dans ce jeu de données."
             )
+
+        else:
+
+            fig = px.bar(
+                missing_df,
+                x="Variable",
+                y="Pourcentage (%)",
+                text_auto=".2f",
+                title="Valeurs manquantes par variable",
+            )
+
             st.plotly_chart(
-                px.box(
-                    df.assign(**{target: df[target].astype(str)}),
-                    x=target,
-                    y=feat2,
-                    color=target,
-                    title=f"{feat2} par {target}",
-                ),
+                fig,
                 use_container_width=True,
             )
-            grouped = df.groupby(df[target].astype(str))[num_cols]
-            means = grouped.mean().round(3)
-            st.caption("Moyennes par classe")
-            st.dataframe(means, use_container_width=True)
 
-    with t_corr:
+    # ========================================================
+    # ONGLET 3 : HISTOGRAMMES ET KDE
+    # ========================================================
+
+    with tabs[2]:
+
+        st.subheader(
+            "Distributions des variables numériques"
+        )
+
+        feature = st.selectbox(
+            "Choisir une variable numérique",
+            num_cols,
+        )
+
+        bins = st.slider(
+            "Nombre de classes",
+            min_value=10,
+            max_value=100,
+            value=40,
+        )
+
+        values = (
+            df[feature]
+            .dropna()
+            .astype(float)
+        )
+
+        if values.empty:
+
+            st.warning(
+                "Cette variable ne contient aucune valeur exploitable."
+            )
+
+        else:
+
+            fig = go.Figure()
+
+            # Histogramme
+            fig.add_trace(
+                go.Histogram(
+                    x=values,
+                    nbinsx=bins,
+                    name="Histogramme",
+                    opacity=0.65,
+                    histnorm="probability density",
+                )
+            )
+
+            # Courbe KDE
+            if len(values) > 1 and values.nunique() > 1:
+
+                try:
+
+                    kde = gaussian_kde(values)
+
+                    x_range = np.linspace(
+                        values.min(),
+                        values.max(),
+                        300,
+                    )
+
+                    fig.add_trace(
+                        go.Scatter(
+                            x=x_range,
+                            y=kde(x_range),
+                            mode="lines",
+                            name="Courbe KDE",
+                        )
+                    )
+
+                except (
+                    ValueError,
+                    np.linalg.LinAlgError,
+                ):
+
+                    st.info(
+                        "La courbe KDE ne peut pas être calculée "
+                        "pour cette distribution."
+                    )
+
+            fig.update_layout(
+                title=f"Histogramme et densité KDE de {feature}",
+                xaxis_title=feature,
+                yaxis_title="Densité",
+                barmode="overlay",
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+            )
+
+            st.subheader("Résumé de la variable")
+
+            c1, c2, c3 = st.columns(3)
+
+            c1.metric(
+                "Moyenne",
+                f"{values.mean():.3f}",
+            )
+
+            c2.metric(
+                "Médiane",
+                f"{values.median():.3f}",
+            )
+
+            c3.metric(
+                "Écart-type",
+                f"{values.std():.3f}",
+            )
+
+    # ========================================================
+    # ONGLET 4 : VARIABLES CATÉGORIELLES
+    # ========================================================
+
+    with tabs[3]:
+
+        st.subheader(
+            "Fréquences des variables catégorielles"
+        )
+
+        if not cat_cols:
+
+            st.info(
+                "Aucune variable catégorielle disponible "
+                "dans ce jeu de données."
+            )
+
+        else:
+
+            category = st.selectbox(
+                "Choisir une variable catégorielle",
+                cat_cols,
+            )
+
+            counts = (
+                df[category]
+                .fillna("Valeur manquante")
+                .astype(str)
+                .value_counts()
+                .reset_index()
+            )
+
+            counts.columns = [
+                "Catégorie",
+                "Effectif",
+            ]
+
+            counts["Pourcentage (%)"] = (
+                counts["Effectif"] / len(df) * 100
+            ).round(2)
+
+            fig = px.bar(
+                counts,
+                x="Catégorie",
+                y="Effectif",
+                color="Catégorie",
+                text="Effectif",
+                title=f"Fréquence des catégories de {category}",
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+            )
+
+            st.dataframe(
+                counts,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+    # ========================================================
+    # ONGLET 5 : COMPARAISON PAR CLASSE
+    # ========================================================
+
+    with tabs[4]:
+
+        st.subheader(
+            "Comparaison des variables par classe"
+        )
+
+        possible_targets = [
+            column
+            for column in ("label", "profile")
+            if (
+                column in df.columns
+                and df[column].nunique() <= 20
+            )
+        ]
+
+        if not possible_targets:
+
+            st.info(
+                "Aucune variable cible catégorielle exploitable."
+            )
+
+        else:
+
+            target = st.selectbox(
+                "Variable de comparaison",
+                possible_targets,
+            )
+
+            feature = st.selectbox(
+                "Variable numérique à comparer",
+                num_cols,
+                key="comparison_feature",
+            )
+
+            plot_df = df.copy()
+
+            plot_df[target] = (
+                plot_df[target].astype(str)
+            )
+
+            fig = px.box(
+                plot_df,
+                x=target,
+                y=feature,
+                color=target,
+                title=f"{feature} selon {target}",
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+            )
+
+            means = (
+                df.groupby(target, observed=True)[num_cols]
+                .mean()
+                .round(3)
+            )
+
+            st.subheader("Moyennes par classe")
+
+            st.dataframe(
+                means,
+                use_container_width=True,
+            )
+
+    # ========================================================
+    # ONGLET 6 : CORRÉLATIONS
+    # ========================================================
+
+    with tabs[5]:
+
+        st.subheader(
+            "Matrice de corrélation"
+        )
+
         corr = df[num_cols].corr()
+
+        fig = px.imshow(
+            corr,
+            text_auto=".2f",
+            zmin=-1,
+            zmax=1,
+            aspect="auto",
+            color_continuous_scale="RdBu_r",
+            title="Corrélation entre les variables numériques",
+        )
+
         st.plotly_chart(
-            px.imshow(
-                corr,
-                text_auto=".2f",
-                zmin=-1,
-                zmax=1,
-                aspect="auto",
-                color_continuous_scale="RdBu_r",
-                title="Matrice de corrélation",
-            ),
+            fig,
             use_container_width=True,
         )
 
 
-# --------------------------------------------------------------------------
-# 5. SECTION 3 — PERFORMANCES
-# --------------------------------------------------------------------------
-def evaluate_block(title: str, model, src, demo: bool, test_df, task: str):
+# ============================================================
+# 5. PAGE : ÉVALUATION DES MODÈLES
+# ============================================================
+
+def evaluate_block(
+    title,
+    model,
+    source,
+    demo,
+    test_df,
+    task,
+):
+
     st.subheader(title)
+
     if model is None:
+
         st.info(
-            "Aucun modèle chargé (et mode démo indisponible). Sélectionnez un "
-            "modèle dans la barre latérale."
+            "Aucun modèle chargé. "
+            "Sélectionnez un modèle dans la barre latérale."
         )
-        return None
-    demo_note = " — ⚠️ *mode démo, non issu de votre pipeline*" if demo else ""
-    st.caption(f"Modèle : **{src}**{demo_note}")
-    if test_df is None:
-        missing_warning("le jeu de test correspondant")
-        return None
-    if not set(FEATURES) <= set(test_df.columns):
-        st.error("Le jeu de test ne contient pas les 11 variables attendues.")
-        return None
-    X, y = split_xy(test_df)
-    try:
-        y_pred = model.predict(X)
-    except Exception as e:
-        st.error(
-            f"Échec de .predict() : {e}. Vérifiez que le modèle attend bien "
-            "ces 11 colonnes (prétraitement inclus dans un Pipeline ou non ?)."
-        )
+
         return None
 
-    m = compute_metrics(y, y_pred, task)
-    cols = st.columns(len(m))
-    for c, (k, v) in zip(cols, m.items()):
-        c.metric(k, f"{v:.4f}")
+    demo_note = (
+        " — ⚠️ mode démo, non issu de votre pipeline"
+        if demo
+        else ""
+    )
+
+    st.caption(
+        f"Modèle : **{source}**{demo_note}"
+    )
+
+    if test_df is None:
+
+        missing_warning(
+            "le jeu de test correspondant"
+        )
+
+        return None
+
+    if not set(FEATURES).issubset(test_df.columns):
+
+        st.error(
+            "Le jeu de test ne contient pas "
+            "les 11 variables attendues."
+        )
+
+        return None
+
+    X, y = split_xy(test_df)
+
+    try:
+
+        y_pred = model.predict(X)
+
+    except Exception as error:
+
+        st.error(
+            f"Échec de la prédiction : {error}"
+        )
+
+        st.caption(
+            "Vérifiez que le modèle attend les mêmes variables "
+            "et le même prétraitement."
+        )
+
+        return None
+
+    metrics = compute_metrics(
+        y,
+        y_pred,
+        task,
+    )
+
+    cols = st.columns(len(metrics))
+
+    for col, (name, value) in zip(
+        cols,
+        metrics.items(),
+    ):
+
+        col.metric(
+            name,
+            f"{value:.4f}",
+        )
+
     st.plotly_chart(
-        plot_confusion(y, y_pred, "Matrice de confusion (jeu de test)"),
+        plot_confusion(
+            y,
+            y_pred,
+            "Matrice de confusion sur le jeu de test",
+        ),
         use_container_width=True,
     )
+
     with st.expander("Voir les prédictions"):
-        out = X.copy()
-        out["réel"], out["prédit"] = y.values, y_pred
-        out["correct"] = out["réel"].astype(str) == out["prédit"].astype(str)
-        st.dataframe(out.head(500), use_container_width=True)
-    return m
+
+        output = X.copy()
+
+        output["réel"] = y.values
+        output["prédit"] = y_pred
+
+        output["correct"] = (
+            output["réel"].astype(str)
+            == output["prédit"].astype(str)
+        )
+
+        st.dataframe(
+            output.head(500),
+            use_container_width=True,
+        )
+
+    return metrics
 
 
 def page_performance():
-    st.title("🏆 Performances & comparaison des modèles")
 
-    st.subheader("Résultats sauvegardés (evaluation_results.csv)")
+    st.title(
+        "🏆 Performances et comparaison des modèles"
+    )
+
+    st.subheader(
+        "Résultats sauvegardés"
+    )
+
     if results is None:
+
         st.info(
-            "Fichier de résultats absent — les métriques ci-dessous sont "
-            "recalculées sur les jeux de test."
+            "Fichier evaluation_results.csv absent. "
+            "Les métriques seront recalculées sur les jeux de test."
         )
+
     else:
-        st.dataframe(results, use_container_width=True)
-        num = results.select_dtypes("number").columns.tolist()
-        txt = results.select_dtypes(exclude="number").columns.tolist()
+
+        st.dataframe(
+            results,
+            use_container_width=True,
+        )
+
+        num = results.select_dtypes(
+            include="number"
+        ).columns.tolist()
+
+        txt = results.select_dtypes(
+            exclude="number"
+        ).columns.tolist()
+
         if num and txt:
+
             long = results.melt(
                 id_vars=txt[0],
                 value_vars=num,
                 var_name="Métrique",
                 value_name="Score",
             )
+
+            fig = px.bar(
+                long,
+                x=txt[0],
+                y="Score",
+                color="Métrique",
+                barmode="group",
+                title="Comparaison des modèles",
+            )
+
             st.plotly_chart(
-                px.bar(
-                    long,
-                    x=txt[0],
-                    y="Score",
-                    color="Métrique",
-                    barmode="group",
-                    title="Comparaison des modèles",
-                ),
+                fig,
                 use_container_width=True,
             )
 
-    t1, t2 = st.tabs(["Modèle 1 — bot / non-bot", "Modèle 2 — profil de bot"])
-    with t1:
+    tab1, tab2 = st.tabs([
+        "Modèle 1 — bot / non-bot",
+        "Modèle 2 — profil de bot",
+    ])
+
+    with tab1:
+
         evaluate_block(
-            "Évaluation sur test.csv", model1, src1, demo1, test1, "binary"
+            "Évaluation sur test.csv",
+            model1,
+            src1,
+            demo1,
+            test1,
+            "binary",
         )
-    with t2:
+
+    with tab2:
+
         evaluate_block(
-            "Évaluation sur test (1).csv", model2, src2, demo2, test2, "multi"
+            "Évaluation sur test (1).csv",
+            model2,
+            src2,
+            demo2,
+            test2,
+            "multi",
         )
 
 
-# --------------------------------------------------------------------------
-# 6. SECTION 4 — PRÉDICTION EN DIRECT
-# --------------------------------------------------------------------------
+# ============================================================
+# 6. PAGE : PRÉDICTION EN DIRECT
+# ============================================================
+
 def init_inputs():
-    for f in FEATURES:
-        if f"in_{f}" not in st.session_state:
-            st.session_state[f"in_{f}"] = RANGES[f][2]
+
+    for feature in FEATURES:
+
+        key = f"in_{feature}"
+
+        if key not in st.session_state:
+
+            st.session_state[key] = RANGES[feature][2]
 
 
 def apply_preset(name: str):
-    for f, v in PRESETS[name].items():
-        st.session_state[f"in_{f}"] = int(v) if f in INT_FEATURES else float(v)
+
+    for feature, value in PRESETS[name].items():
+
+        if feature in INT_FEATURES:
+            st.session_state[f"in_{feature}"] = int(value)
+
+        else:
+            st.session_state[f"in_{feature}"] = float(value)
 
 
 def page_predict():
-    st.title("⚡ Prédiction interactive")
+
+    st.title(
+        "⚡ Prédiction interactive"
+    )
+
     if model1 is None and model2 is None:
+
         st.warning(
-            "Aucun modèle disponible. Chargez un modèle ou activez le mode "
-            "démo (nécessite train*.csv)."
+            "Aucun modèle disponible. "
+            "Chargez un modèle ou activez le mode démo."
         )
+
         return
+
     if demo1 or demo2:
+
         st.info(
-            "Mode démo : les modèles utilisés sont des RandomForest entraînés "
-            "à la volée sur vos CSV."
+            "Mode démo : les modèles utilisés sont des "
+            "Random Forest entraînés à la volée sur les CSV."
         )
 
     init_inputs()
-    st.markdown("**Presets rapides**")
-    pc = st.columns(len(PRESETS))
-    for col, name in zip(pc, PRESETS):
+
+    st.markdown(
+        "**Choisissez un scénario prédéfini ou saisissez "
+        "les caractéristiques d'une session.**"
+    )
+
+    preset_cols = st.columns(len(PRESETS))
+
+    for col, name in zip(preset_cols, PRESETS):
+
         col.button(
-            name, on_click=apply_preset, args=(name,), use_container_width=True
+            name,
+            on_click=apply_preset,
+            args=(name,),
+            use_container_width=True,
         )
 
     st.markdown("---")
+
     left, right = st.columns(2)
+
     values = {}
-    for i, f in enumerate(FEATURES):
-        lo, hi, _ = RANGES[f]
-        target = left if i % 2 == 0 else right
-        with target:
-            if f in INT_FEATURES:
-                values[f] = st.number_input(
-                    f, int(lo), int(hi), step=1, key=f"in_{f}"
+
+    for index, feature in enumerate(FEATURES):
+
+        low, high, default = RANGES[feature]
+
+        target_col = (
+            left
+            if index % 2 == 0
+            else right
+        )
+
+        with target_col:
+
+            if feature in INT_FEATURES:
+
+                values[feature] = st.number_input(
+                    feature,
+                    min_value=int(low),
+                    max_value=int(high),
+                    step=1,
+                    key=f"in_{feature}",
                 )
+
             else:
-                values[f] = st.number_input(
-                    f,
-                    float(lo),
-                    float(hi),
+
+                values[feature] = st.number_input(
+                    feature,
+                    min_value=float(low),
+                    max_value=float(high),
                     step=0.01,
                     format="%.4f",
-                    key=f"in_{f}",
+                    key=f"in_{feature}",
                 )
 
-    X = pd.DataFrame([[values[f] for f in FEATURES]], columns=FEATURES)
-    with st.expander("DataFrame envoyé au modèle"):
-        st.dataframe(X)
+    X = pd.DataFrame(
+        [[values[feature] for feature in FEATURES]],
+        columns=FEATURES,
+    )
 
-    if st.button("🚀 Prédire", type="primary"):
+    with st.expander("Voir les données envoyées au modèle"):
+
+        st.dataframe(
+            X,
+            use_container_width=True,
+        )
+
+    if st.button(
+        "🚀 Lancer la prédiction",
+        type="primary",
+    ):
+
         c1, c2 = st.columns(2)
+
         try:
+
+            # ----------------------------------------------
+            # Modèle 1 : bot ou non-bot
+            # ----------------------------------------------
+
             if model1 is not None:
+
                 with c1:
-                    st.subheader("Modèle 1 — bot ?")
-                    pred = model1.predict(X)[0]
-                    is_bot = str(pred) == "1"
-                    banner = st.error if is_bot else st.success
-                    banner("🤖 **BOT**" if is_bot else "🧑 **NON-BOT**")
+
+                    st.subheader(
+                        "Modèle 1 — Bot ou non-bot ?"
+                    )
+
+                    prediction = model1.predict(X)[0]
+
+                    is_bot = str(prediction) == "1"
+
+                    if is_bot:
+
+                        st.error("🤖 BOT détecté")
+
+                    else:
+
+                        st.success("🧑 SESSION HUMAINE")
+
                     if hasattr(model1, "predict_proba"):
-                        cls1 = [str(c) for c in get_model_classes(model1)]
-                        proba = pd.Series(
-                            model1.predict_proba(X)[0], index=cls1
-                        )
-                        p_bot = float(proba.get("1", 0.0))
-                        st.metric("Probabilité bot", f"{p_bot:.1%}")
-                        st.progress(p_bot)
+
+                        classes = get_model_classes(model1)
+
+                        if classes is not None:
+
+                            class_names = [
+                                str(value)
+                                for value in classes
+                            ]
+
+                            probabilities = pd.Series(
+                                model1.predict_proba(X)[0],
+                                index=class_names,
+                            )
+
+                            bot_probability = float(
+                                probabilities.get("1", 0.0)
+                            )
+
+                            st.metric(
+                                "Probabilité bot",
+                                f"{bot_probability:.1%}",
+                            )
+
+                            st.progress(
+                                bot_probability
+                            )
+
+            # ----------------------------------------------
+            # Modèle 2 : profil du bot
+            # ----------------------------------------------
+
             if model2 is not None:
+
                 with c2:
-                    st.subheader("Modèle 2 — profil du bot")
-                    pred2 = model2.predict(X)[0]
-                    st.info(f"Profil prédit : **{pred2}**")
+
+                    st.subheader(
+                        "Modèle 2 — Profil de bot"
+                    )
+
+                    prediction2 = model2.predict(X)[0]
+
+                    st.info(
+                        f"Profil prédit : **{prediction2}**"
+                    )
+
                     if hasattr(model2, "predict_proba"):
-                        cls2 = [str(c) for c in get_model_classes(model2)]
-                        p = pd.DataFrame(
-                            {
-                                "Profil": cls2,
-                                "Probabilité": model2.predict_proba(X)[0],
-                            }
-                        )
-                        st.plotly_chart(
-                            px.bar(
-                                p,
+
+                        classes2 = get_model_classes(model2)
+
+                        if classes2 is not None:
+
+                            probabilities2 = pd.DataFrame({
+                                "Profil": [
+                                    str(value)
+                                    for value in classes2
+                                ],
+                                "Probabilité": (
+                                    model2.predict_proba(X)[0]
+                                ),
+                            })
+
+                            fig = px.bar(
+                                probabilities2,
                                 x="Profil",
                                 y="Probabilité",
                                 color="Profil",
                                 range_y=[0, 1],
-                            ),
-                            use_container_width=True,
-                        )
+                                title="Probabilités par profil",
+                            )
+
+                            st.plotly_chart(
+                                fig,
+                                use_container_width=True,
+                            )
+
                     st.caption(
-                        "Le Modèle 2 n'est pertinent que si la session est "
-                        "un bot."
+                        "Le modèle 2 est pertinent principalement "
+                        "lorsque la session est détectée comme bot."
                     )
-        except Exception as e:
-            st.error(f"Erreur de prédiction : {e}")
+
+        except Exception as error:
+
+            st.error(
+                f"Erreur de prédiction : {error}"
+            )
+
             st.caption(
-                "Vérifiez que le modèle attend exactement ces 11 colonnes ; "
-                "si le modèle n'est pas un Pipeline, le prétraitement "
-                "(types, path_entropy…) doit être appliqué en amont."
+                "Vérifiez que le modèle attend exactement "
+                "les 11 variables et le prétraitement attendu."
             )
 
 
-# --------------------------------------------------------------------------
-# 7. ROUTAGE
-# --------------------------------------------------------------------------
-{
+# ============================================================
+# 7. ROUTAGE DES PAGES
+# ============================================================
+
+PAGES = {
     "📊 Vue d'ensemble": page_overview,
     "🔍 Exploration": page_explore,
     "🏆 Performances des modèles": page_performance,
     "⚡ Prédiction en direct": page_predict,
-}[page]()
+}
+
+PAGES[page]()
