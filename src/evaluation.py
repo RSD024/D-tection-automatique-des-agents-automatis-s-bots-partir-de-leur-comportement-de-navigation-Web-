@@ -15,19 +15,21 @@ from sklearn.metrics import (
 )
 
 # 1. Charger les données de test
-test = pd.read_csv("data/dataClean/modele1/test.csv")
+test = pd.read_csv("data/processed/modele1/test.csv")
 
 X_test = test.drop(columns=["label"])
 y_test = test["label"]
 
-# 2. Charger les modèles sauvegardés
+# 2. Charger tous les modèles disponibles
 models = {
+    "Zero-R": "models/zero_r.pkl",
     "Decision Tree": "models/decision_tree.pkl",
     "Random Forest": "models/random_forest.pkl",
     "Random Forest Optimized": "models/random_forest_optimized.pkl",
     "KNN": "models/knn.pkl",
     "Logistic Regression": "models/logistic_regression.pkl",
-    "Naive Bayes": "models/naive_bayes.pkl"
+    "Naive Bayes": "models/naive_bayes.pkl",
+    "SVM": "models/svm.pkl"
 }
 
 # 3. Créer le dossier des résultats
@@ -40,37 +42,34 @@ for name, path in models.items():
 
     print(f"\nÉvaluation du modèle : {name}")
 
-    # Charger le modèle
+    if not os.path.exists(path):
+        print(f"Modèle introuvable : {path}")
+        continue
+
     model = joblib.load(path)
 
-    # Effectuer les prédictions
     y_pred = model.predict(X_test)
 
-    # Calculer les métriques
     accuracy = accuracy_score(y_test, y_pred)
 
     precision = precision_score(
-        y_test,
-        y_pred,
+        y_test, y_pred,
         average="weighted",
         zero_division=0
     )
 
     recall = recall_score(
-        y_test,
-        y_pred,
+        y_test, y_pred,
         average="weighted",
         zero_division=0
     )
 
     f1 = f1_score(
-        y_test,
-        y_pred,
+        y_test, y_pred,
         average="weighted",
         zero_division=0
     )
 
-    # Ajouter les résultats
     results.append({
         "Model": name,
         "Accuracy": accuracy,
@@ -79,7 +78,7 @@ for name, path in models.items():
         "F1-score": f1
     })
 
-    # Générer la matrice de confusion
+    # Matrice de confusion
     cm = confusion_matrix(y_test, y_pred)
 
     display = ConfusionMatrixDisplay(
@@ -90,7 +89,7 @@ for name, path in models.items():
     plt.title(name)
     plt.tight_layout()
 
-    filename = name.replace(" ", "_")
+    filename = name.replace(" ", "_").replace("-", "_")
 
     plt.savefig(
         f"results/{filename}_confusion_matrix.png"
@@ -98,19 +97,13 @@ for name, path in models.items():
 
     plt.close()
 
-    # Afficher le rapport de classification
-    print(f"\n===== {name} =====")
+    print(classification_report(
+        y_test,
+        y_pred,
+        zero_division=0
+    ))
 
-    print(
-        classification_report(
-            y_test,
-            y_pred,
-            zero_division=0
-        )
-    )
-
-
-# 5. Comparer les modèles
+# 5. Comparaison des modèles
 results_df = pd.DataFrame(results)
 
 results_df = results_df.sort_values(
@@ -119,7 +112,6 @@ results_df = results_df.sort_values(
 )
 
 print("\n===== COMPARAISON DES MODÈLES =====")
-
 print(results_df.to_string(index=False))
 
 # 6. Sauvegarder les résultats
@@ -128,6 +120,4 @@ results_df.to_csv(
     index=False
 )
 
-print(
-    "\nRésultats sauvegardés dans le dossier results."
-)
+print("\nRésultats sauvegardés dans results/evaluation_results.csv")

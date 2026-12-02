@@ -4,7 +4,7 @@ import os
 from sklearn.tree import DecisionTreeClassifier
 
 # Charger les données de modele1
-train = pd.read_csv("data/dataClean/modele1/train.csv")
+train = pd.read_csv("data/processed/modele1/train.csv")
 
 # Séparer les variables et la cible
 X_train = train.drop(columns=["label"])
