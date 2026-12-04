@@ -1,0 +1,19 @@
+Scenario,Model,Tier,Type,Accuracy_Mean,Accuracy_Std,Precision_Mean,Precision_Std,Recall_Mean,Recall_Std,F1_Mean,F1_Std,F1_Macro_Mean,F1_Macro_Std,ROC_AUC_Mean,ROC_AUC_Std,Average_Precision_Mean,Average_Precision_Std,Fit_Time_Seconds
+full,Aléatoire (Uniform),1. Baseline Aléatoire,Dummy / Random,0.4943,0.0086,0.5775,0.0086,0.4958,0.0074,0.5335,0.008,0.4906,0.0087,0.5,0.0,0.5833,0.0,0.0
+full,Zero-R (Majoritaire),2. Baseline Zero-R,Zero-Rule (Majority),0.5833,0.0,0.5833,0.0,1.0,0.0,0.7368,0.0,0.3684,0.0,0.5,0.0,0.5833,0.0,0.0
+full,One-R (1 Règle),3. Baseline One-R,One-Rule (Decision Stump),0.8738,0.0049,0.9866,0.0015,0.7945,0.0094,0.8802,0.0054,0.8735,0.0049,0.8897,0.0041,0.9037,0.0031,0.01
+full,Arbre de Décision (DT),4. Modèle Simple,Decision Tree,0.9999,0.0002,0.9999,0.0003,1.0,0.0,0.9999,0.0001,0.9999,0.0002,0.9999,0.0002,0.9999,0.0003,0.04
+full,Naïve Bayes (NB),4. Modèle Simple,Probabilistic / Bayesian,0.955,0.0009,0.9999,0.0002,0.9229,0.0017,0.9599,0.0008,0.9543,0.0009,0.9978,0.0002,0.9985,0.0002,0.01
+full,K-Plus Proches Voisins (KNN),4. Modèle Simple,Instance-based (Lazy Learning),1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,0.03
+full,Régression Logistique (LR),5. Modèle Linéaire & Noyau,Linear / Discriminative,0.9992,0.0006,0.9998,0.0003,0.9989,0.0008,0.9994,0.0005,0.9992,0.0006,1.0,0.0,1.0,0.0,0.03
+full,SVM (Support Vector Machine),5. Modèle Linéaire & Noyau,Kernel / Margin Maximizer,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,0.11
+full,Random Forest (RF),6. Ensemble Learning (Bagging),Ensemble (Bagging),1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,0.74
+no_rate,Aléatoire (Uniform),1. Baseline Aléatoire,Dummy / Random,0.4943,0.0086,0.5775,0.0086,0.4958,0.0074,0.5335,0.008,0.4906,0.0087,0.5,0.0,0.5833,0.0,0.0
+no_rate,Zero-R (Majoritaire),2. Baseline Zero-R,Zero-Rule (Majority),0.5833,0.0,0.5833,0.0,1.0,0.0,0.7368,0.0,0.3684,0.0,0.5,0.0,0.5833,0.0,0.0
+no_rate,One-R (1 Règle),3. Baseline One-R,One-Rule (Decision Stump),0.8426,0.0074,0.7933,0.008,0.9875,0.0015,0.8798,0.0049,0.8259,0.009,0.8136,0.0088,0.7907,0.0079,0.01
+no_rate,Arbre de Décision (DT),4. Modèle Simple,Decision Tree,0.9995,0.0003,0.9992,0.0003,0.9999,0.0002,0.9995,0.0002,0.9994,0.0003,0.9996,0.0003,0.9994,0.0004,0.03
+no_rate,Naïve Bayes (NB),4. Modèle Simple,Probabilistic / Bayesian,0.9587,0.0011,0.9996,0.0002,0.9295,0.002,0.9633,0.001,0.958,0.0011,0.9981,0.0002,0.9987,0.0002,0.01
+no_rate,K-Plus Proches Voisins (KNN),4. Modèle Simple,Instance-based (Lazy Learning),1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,0.02
+no_rate,Régression Logistique (LR),5. Modèle Linéaire & Noyau,Linear / Discriminative,0.9991,0.0006,0.9997,0.0003,0.9988,0.0009,0.9992,0.0005,0.9991,0.0006,1.0,0.0,1.0,0.0,0.03
+no_rate,SVM (Support Vector Machine),5. Modèle Linéaire & Noyau,Kernel / Margin Maximizer,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,0.11
+no_rate,Random Forest (RF),6. Ensemble Learning (Bagging),Ensemble (Bagging),1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,0.54

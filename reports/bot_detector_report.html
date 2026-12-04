@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Détection de Bots Web — Benchmark de Classification & Hiérarchie Data Mining</title>
+  <meta name="description" content="Pipeline de préparation de données, tests statistiques et benchmark supervisé multi-modèles (Aléatoire -> Zero-R -> One-R -> Modèles Avancés) avec validation croisée 5-Fold pour la détection de bots Web.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-surface: #111827;
+      --bg-surface-elevated: #1e293b;
+      --bg-card: rgba(255, 255, 255, 0.03);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(56, 189, 248, 0.3);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.25);
+      --secondary: #06b6d4;
+      --accent: #8b5cf6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+      --font-display: 'Outfit', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-base: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-surface-elevated: #f1f5f9;
+      --bg-card: rgba(0, 0, 0, 0.02);
+      --border-subtle: rgba(0, 0, 0, 0.08);
+      --border-accent: rgba(56, 189, 248, 0.4);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --primary-glow: rgba(56, 189, 248, 0.15);
+      --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      line-height: 1.6;
+      padding-bottom: 60px;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.08) 0%, transparent 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 36px 0 24px 0;
+      margin-bottom: 32px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.12);
+      color: #f87171;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .badge-pill svg {
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      15% { transform: scale(1.25); }
+      30% { transform: scale(1); }
+      45% { transform: scale(1.18); }
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 2.3rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 40%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    [data-theme="light"] h1 {
+      background: linear-gradient(135deg, #0f172a 40%, #334155 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      max-width: 900px;
+    }
+
+    .theme-toggle-btn {
+      background: var(--bg-surface-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: var(--primary);
+    }
+
+    /* Hierarchy Banner */
+    .hierarchy-strip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 18px 24px;
+      margin-bottom: 30px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .hierarchy-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .hierarchy-flow {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .flow-node {
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .flow-node.baseline {
+      border-color: rgba(148, 163, 184, 0.4);
+      color: #94a3b8;
+    }
+
+    .flow-node.zero-r {
+      border-color: rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.08);
+      color: #fbbf24;
+    }
+
+    .flow-node.one-r {
+      border-color: rgba(6, 182, 212, 0.4);
+      background: rgba(6, 182, 212, 0.08);
+      color: #38bdf8;
+    }
+
+    .flow-node.advanced {
+      border-color: rgba(139, 92, 246, 0.4);
+      background: rgba(139, 92, 246, 0.08);
+      color: #c084fc;
+    }
+
+    .flow-arrow {
+      color: var(--text-dim);
+      font-weight: bold;
+    }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+      margin-bottom: 32px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--text-main);
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .kpi-subtext {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Tabs Navigation */
+    .nav-tabs {
+      display: flex;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 28px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .tab-btn {
+      padding: 10px 18px;
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: rgba(56, 189, 248, 0.05);
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.3s ease forwards;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Control Switchers */
+    .switcher-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: var(--bg-surface-elevated);
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      margin-bottom: 22px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .scenario-toggle {
+      display: inline-flex;
+      background: var(--bg-surface);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .scenario-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .scenario-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 8px var(--primary-glow);
+    }
+
+    /* Card styling */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-desc {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      margin-top: 4px;
+    }
+
+    /* Grid layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+      gap: 24px;
+    }
+
+    /* Table */
+    .table-container {
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    table.benchmark-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+
+    table.benchmark-table th {
+      background: var(--bg-surface-elevated);
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: 0.76rem;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    table.benchmark-table th:hover {
+      color: var(--text-main);
+    }
+
+    table.benchmark-table td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    table.benchmark-table tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .score-cell {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+
+    .score-std {
+      color: var(--text-dim);
+      font-size: 0.78rem;
+    }
+
+    .best-score {
+      color: var(--success);
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.08);
+      padding: 3px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .baseline-score {
+      color: var(--warning);
+      font-style: italic;
+    }
+
+    .tier-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .tier-baseline { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+    .tier-simple { background: rgba(6, 182, 212, 0.15); color: #38bdf8; }
+    .tier-linear { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+    .tier-ensemble { background: rgba(139, 92, 246, 0.15); color: #c084fc; }
+    .tier-stacking { background: rgba(236, 72, 153, 0.15); color: #f472b6; }
+
+    /* Educational Alert Boxes */
+    .edu-alert {
+      border-left: 4px solid var(--primary);
+      background: rgba(56, 189, 248, 0.06);
+      padding: 16px 20px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      margin-bottom: 22px;
+      font-size: 0.9rem;
+    }
+
+    .edu-alert.warning {
+      border-left-color: var(--warning);
+      background: rgba(245, 158, 11, 0.06);
+    }
+
+    .edu-alert.info {
+      border-left-color: var(--secondary);
+      background: rgba(6, 182, 212, 0.06);
+    }
+
+    .edu-alert.success {
+      border-left-color: var(--success);
+      background: rgba(16, 185, 129, 0.06);
+    }
+
+    .edu-alert-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Confusion matrix styling */
+    .cm-wrapper {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .cm-card {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      flex: 1;
+      min-width: 280px;
+    }
+
+    .cm-grid {
+      display: grid;
+      grid-template-columns: auto 1fr 1fr;
+      gap: 6px;
+      margin-top: 12px;
+      font-size: 0.84rem;
+      text-align: center;
+    }
+
+    .cm-header {
+      font-weight: 600;
+      color: var(--text-dim);
+      padding: 6px;
+    }
+
+    .cm-box {
+      padding: 14px 10px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .cm-tn { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .cm-tp { background: rgba(6, 182, 212, 0.15); color: #38bdf8; border: 1px solid rgba(6, 182, 212, 0.3); }
+    .cm-fp { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .cm-fn { background: rgba(56, 189, 248, 0.2); color: #f87171; border: 1px solid rgba(56, 189, 248, 0.4); }
+
+    /* Canvas container */
+    .chart-container {
+      position: relative;
+      height: 380px;
+      width: 100%;
+    }
+
+    /* Feature Importance Bars */
+    .fi-item {
+      margin-bottom: 12px;
+    }
+
+    .fi-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .fi-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-surface-elevated);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .fi-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--secondary), var(--primary));
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 50px;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 24px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+    }
+  
+    /* ===== Ajouts : équipe, barre d'outils, badges, carte de chaleur, hors-ligne, impression ===== */
+    .team-line { margin-top: 12px; font-size: 0.85rem; color: var(--text-muted); }
+    .team-line strong { color: var(--primary); letter-spacing: 0.03em; }
+    .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .toolbar input[type="search"] { flex: 1; min-width: 220px; padding: 9px 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); color: var(--text-main); font-size: 0.88rem; }
+    .btn-tool { padding: 9px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-accent); cursor: pointer;
+      background: var(--primary-glow); color: var(--text-main); font-weight: 600; font-size: 0.85rem; }
+    .btn-tool:hover { border-color: var(--primary); }
+    .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .pill-ok { background: rgba(16, 185, 129, 0.18); color: var(--success); }
+    .pill-bot { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .pill-hum { background: rgba(56, 189, 248, 0.18); color: var(--primary); }
+    .pill-warn { background: rgba(245, 158, 11, 0.18); color: var(--warning); }
+    .heat-cell { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .notice-offline { display: none; margin: 12px 0; padding: 10px 16px; border-radius: var(--radius-sm);
+      border: 1px solid var(--warning); background: rgba(245, 158, 11, 0.12); font-size: 0.88rem; }
+    .small-note { font-size: 0.8rem; color: var(--text-dim); margin-top: 8px; }
+    @media print {
+      .nav-tabs, .switcher-bar, .theme-toggle-btn, .toolbar { display: none !important; }
+      .tab-panel { display: block !important; page-break-inside: avoid; }
+      body { background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="container">
+      <div class="header-top">
+        <div class="badge-pill">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
+          </svg>
+          Cybersécurité & Data Mining Benchmark
+        </div>
+        <button id="themeToggle" class="theme-toggle-btn" onclick="toggleTheme()">
+          🌓 Mode Clair / Sombre
+        </button>
+      </div>
+
+      <h1>Détection de Bots Web & Modélisation Supervisée</h1>
+      <p class="subtitle">
+        Pipeline complet de prétraitement, audit des données, progression hiérarchique du cours (Aléatoire ➔ Zero-R ➔ One-R ➔ Modèles Avancés)
+        validée par <strong>5-Fold Stratified Cross-Validation</strong> sur 24&nbsp;000 sessions d'entraînement, avec un test de robustesse : le retrait de la variable dominante <code>requests_per_minute</code>.
+      </p>
+      <div class="team-line">Équipe du projet : <strong>SIAD05 · SIAD13 · SIAD06 · SIAD24 · RSD024</strong></div>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <div id="noChartBanner" class="notice-offline">
+      ⚠️ La bibliothèque Chart.js n'a pas pu être chargée (connexion Internet requise) : les graphiques sont désactivés,
+      mais tous les tableaux et les matrices de confusion restent disponibles.
+    </div>
+
+    <!-- Hierarchy Visual Flow -->
+    <div class="hierarchy-strip">
+      <div class="hierarchy-title">Progression Pédagogique du Cours :</div>
+      <div class="hierarchy-flow">
+        <div class="flow-node baseline">🎲 Aléatoire (Uniforme)</div>
+        <div class="flow-arrow">➔</div>
+        <div class="flow-node zero-r">🎯 Zero-R (Classe Majoritaire)</div>
+        <div class="flow-arrow">➔</div>
+        <div class="flow-node one-r">⚡ One-R (1 Règle / Decision Stump)</div>
+        <div class="flow-arrow">➔</div>
+        <div class="flow-node advanced">🚀 Modèles Avancés (DT, Naïve Bayes, KNN, Rég. logistique, SVM, Random Forest)</div>
+      </div>
+    </div>
+
+    <!-- KPI Summary Grid -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Échantillons & Déséquilibre</div>
+        <div class="kpi-value">24 000 <span style="font-size: 1rem; color: var(--text-dim); font-weight: normal;">sessions (train)</span></div>
+        <div class="kpi-subtext">41.7% humains / 58.3% bots (ratio 1.4:1) ; jeu de test de 6 000 sessions tenu à l'écart</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Seuil Plancher Zero-R (Accuracy)</div>
+        <div class="kpi-value" style="color: #fbbf24;">58.33%</div>
+        <div class="kpi-subtext">Obtenu en prédisant toujours « bot » (tous les humains seraient bloqués : spécificité = 0%)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Meilleur Modèle (F1, toutes variables)</div>
+        <div class="kpi-value" style="color: #38bdf8;">1.0000</div>
+        <div class="kpi-subtext">K-Plus Proches Voisins (KNN), ROC-AUC 1.0000 (ex æquo avec 2 autres)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Meilleur F1 sans requests_per_minute</div>
+        <div class="kpi-value" style="color: #34d399;">1.0000</div>
+        <div class="kpi-subtext">K-Plus Proches Voisins (KNN) (ex æquo avec 2 autres) : robustesse au retrait de la variable dominante</div>
+      </div>
+    </div>
+
+    <!-- Global Scenario Switcher -->
+    <div class="switcher-bar">
+      <div style="font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
+        <span>Affichage actif du scénario :</span>
+      </div>
+      <div class="scenario-toggle">
+        <button id="btnFull" class="scenario-btn active" onclick="setScenario('full')">Toutes les variables (11)</button>
+        <button id="btnNoRate" class="scenario-btn" onclick="setScenario('no_rate')">Sans requests_per_minute (10 variables)</button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('tab-comparison')">📊 Comparatif des Modèles & Graphiques</button>
+      <button class="tab-btn" onclick="switchTab('tab-table')">📋 Tableau Complet des Métriques (Mean ± Std)</button>
+      <button class="tab-btn" onclick="switchTab('tab-curves')">📈 Courbes ROC & Précision-Rappel (PR / AP)</button>
+      <button class="tab-btn" onclick="switchTab('tab-cm')">🔲 Matrices de Confusion & Diagnostic Sécurité</button>
+      <button class="tab-btn" onclick="switchTab('tab-features')">🔍 Importance des Variables Comportementales</button>
+      <button class="tab-btn" onclick="switchTab('tab-data')">🗂️ Données & Profils</button>
+      <button class="tab-btn" onclick="switchTab('tab-stats')">🧪 Tests Statistiques</button>
+      <button class="tab-btn" onclick="switchTab('tab-test')">🎯 Jeu de Test & Erreurs par Profil</button>
+      <button class="tab-btn" onclick="switchTab('tab-cluster')">🧩 Clustering</button>
+      <button class="tab-btn" onclick="switchTab('tab-course')">🎓 Enseignements & Concepts du Cours</button>
+    </div>
+
+    <!-- TAB 1: Comparison & Charts -->
+    <div id="tab-comparison" class="tab-panel active">
+      <div class="edu-alert info">
+        <div class="edu-alert-title">
+          <span>ℹ️</span> Analyse Comparative de la Hiérarchie des Modèles
+        </div>
+        Le graphique ci-dessous illustre l'évolution des performances depuis le tirage aléatoire et Zero-R jusqu'aux modèles avancés et à la forêt aléatoire.
+        Chaque barre représente la moyenne calculée sur 5 plis de validation croisée stratifiée, avec l'écart-type affiché dans l'infobulle.
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Exactitude (Accuracy) & F1-Score</div>
+              <div class="card-desc">Comparaison des modèles par rapport au seuil plancher Zero-R</div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartAccF1"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Rappel (Recall) vs Précision (Precision)</div>
+              <div class="card-desc">Capacité à détecter tous les bots sans bloquer d'humains par erreur</div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartPrecRec"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">ROC-AUC & Average Precision (AP)</div>
+            <div class="card-desc">Robustesse du classement des probabilités et performance sous déséquilibre</div>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartRocAp"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Robustesse : F1-Score avec et sans <code>requests_per_minute</code></div>
+            <div class="card-desc">Les deux scénarios côte à côte, indépendamment de la bascule active</div>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartScenarioF1"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Full Table -->
+    <div id="tab-table" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Tableau Récapitulatif 5-Fold Cross-Validation</div>
+            <div class="card-desc">Toutes les métriques sont exprimées sous la forme <code>Moyenne ± Écart-Type (std)</code> sur les 5 plis.</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input type="search" id="tableSearch" placeholder="Filtrer par nom ou par type de modèle…" oninput="filterTable()">
+          <button class="btn-tool" onclick="exportCSV()">⬇️ Exporter le benchmark (CSV)</button>
+        </div>
+        <div class="table-container">
+          <table class="benchmark-table" id="resultsTable">
+            <thead>
+              <tr>
+                <th onclick="sortTable(0)">Algorithme</th>
+                <th onclick="sortTable(1)">Palier / Type</th>
+                <th onclick="sortTable(2)">Accuracy</th>
+                <th onclick="sortTable(3)">Précision</th>
+                <th onclick="sortTable(4)">Rappel (Sensibilité)</th>
+                <th onclick="sortTable(5)">F1-Score</th>
+                <th onclick="sortTable(6)">F1 Macro</th>
+                <th onclick="sortTable(7)">ROC-AUC</th>
+                <th onclick="sortTable(8)">Avg Precision (AP)</th>
+                <th onclick="sortTable(9)">Temps (s)</th>
+                <th onclick="sortTable(10)">Δ F1 vs autre scénario</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              <!-- Dynamically populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ROC & PR Curves -->
+    <div id="tab-curves" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Courbes ROC (Receiver Operating Characteristic)</div>
+              <div class="card-desc">Taux de Vrais Positifs (TPR) vs Taux de Faux Positifs (FPR)</div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartRocCurve"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Courbes Précision-Rappel (PR Curves)</div>
+              <div class="card-desc">Particulièrement informative pour les classes positives minoritaires</div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartPrCurve"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: Confusion Matrices -->
+    <div id="tab-cm" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Matrices de Confusion Cumulées (Somme des 5 Plis de Test)</div>
+            <div class="card-desc">Analyse critique des Faux Négatifs (bots non détectés) vs Faux Positifs (humains bloqués à tort)</div>
+          </div>
+        </div>
+
+        <div class="edu-alert warning">
+          <div class="edu-alert-title">⚠️ Le Dilemme de la Sécurité : Faux Négatif vs Faux Positif</div>
+          Un <strong>Faux Négatif</strong> laisse passer un bot (scraping, force brute) ; un <strong>Faux Positif</strong> bloque un utilisateur légitime (client API, visiteur récurrent rapide).
+          Comparer les deux scénarios : le retrait de <code>requests_per_minute</code> montre quels modèles dépendent de cette seule variable pour détecter les bots.
+        </div>
+
+        <div class="cm-wrapper" id="cmContainer">
+          <!-- Dynamically populated via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: Feature Importances -->
+    <div id="tab-features" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Variables Dominantes (Random Forest)</div>
+              <div class="card-desc">Importance relative (Gini Impurity Decrease) des caractéristiques</div>
+            </div>
+          </div>
+          <div id="rfFeatureList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Variables Dominantes (Arbre de Décision)</div>
+              <div class="card-desc">Réduction d'impureté de Gini dans l'arbre unique</div>
+            </div>
+          </div>
+          <div id="dtFeatureList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 7: Données & Profils -->
+    <div id="tab-data" class="tab-panel">
+      <div class="edu-alert info">
+        <div class="edu-alert-title">ℹ️ Les huit profils de comportement</div>
+        Chaque session appartient à un profil qui <strong>détermine</strong> la cible (<code>profile → label</code>). Trois profils sont légitimes
+        (humain, client API, visiteur récurrent), cinq sont des bots. Les médianes ci-dessous (jeu brut complet, 30&nbsp;000 sessions) montrent que
+        chaque profil a une signature propre ; c'est pourquoi les groupes naturels du clustering sont des profils, et non « humain » contre « bot ».
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Effectifs par profil</div>
+          <div class="card-desc">Bleu : profils légitimes (label 0) ; rouge : bots (label 1)</div></div></div>
+          <div class="chart-container"><canvas id="chartProfiles"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Médianes par profil</div>
+          <div class="card-desc">Volume, débit, entropie des chemins, ressources statiques, erreurs</div></div></div>
+          <div class="table-container"><table class="benchmark-table" id="profilesTable"><thead><tr>
+            <th>Profil</th><th>Classe</th><th>Sessions</th><th>Requêtes</th><th>Req./min</th><th>Entropie</th><th>Statique</th><th>Erreurs</th>
+          </tr></thead><tbody id="profilesBody"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 8: Tests statistiques -->
+    <div id="tab-stats" class="tab-panel">
+      <div class="edu-alert warning">
+        <div class="edu-alert-title">⚠️ Significatif n'est pas important</div>
+        Avec 30&nbsp;000 observations, presque tout test est significatif : la <strong>taille d'effet</strong> est la seule mesure de l'importance pratique.
+        Les p-valeurs sont corrigées par la procédure de Benjamini-Hochberg (contrôle du taux de fausses découvertes, α = 0,05).
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Six hypothèses testées</div>
+          <div class="card-desc">Tests non paramétriques (les variables ne sont pas normales)</div></div></div>
+          <div class="table-container"><table class="benchmark-table"><thead><tr>
+            <th>ID</th><th>Hypothèse</th><th>Test</th><th>p corrigée</th><th>Effet</th><th>Décision</th>
+          </tr></thead><tbody id="statsBody"></tbody></table></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Tailles d'effet (valeur absolue)</div>
+          <div class="card-desc">Grand ≥ 0,5 · moyen ≥ 0,2 · faible sinon</div></div></div>
+          <div class="chart-container"><canvas id="chartEffects"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 9: Jeu de test & erreurs par profil -->
+    <div id="tab-test" class="tab-panel">
+      <div class="edu-alert info">
+        <div class="edu-alert-title">ℹ️ Évaluation finale</div>
+        Ces résultats portent sur les <strong>6&nbsp;000 sessions du jeu de test</strong>, jamais utilisées ni pour l'entraînement ni pour le choix des hyperparamètres.
+        Le tableau des erreurs par profil montre <em>où</em> chaque modèle se trompe : l'accuracy globale masque les profils difficiles.
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title">Performances sur le jeu de test</div>
+        <div class="card-desc">Hyperparamètres choisis par GridSearchCV (5 plis), modèles ré-entraînés sur tout le jeu d'entraînement</div></div></div>
+        <div class="table-container"><table class="benchmark-table"><thead><tr>
+          <th>Modèle</th><th>Accuracy</th><th>Précision</th><th>Rappel</th><th>F1</th><th>ROC-AUC</th><th>F1 CV (5 plis)</th>
+        </tr></thead><tbody id="testBody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title">Nombre d'erreurs par profil réel (jeu de test)</div>
+        <div class="card-desc">Plus la case est foncée, plus la part d'erreurs du profil est élevée</div></div></div>
+        <div class="table-container"><table class="benchmark-table" id="errorsTable"><thead id="errorsHead"></thead><tbody id="errorsBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- TAB 10: Clustering -->
+    <div id="tab-cluster" class="tab-panel">
+      <div class="edu-alert success">
+        <div class="edu-alert-title">✅ Structure naturelle des données</div>
+        Le clustering ignore les étiquettes. L'<strong>ARI</strong> mesure l'accord avec une partition de référence (1 = identique, 0 = hasard).
+        Comparer l'ARI par rapport au <code>label</code> (2 classes) et au <code>profile</code> (8 profils) montre quelle structure les algorithmes retrouvent réellement.
+        AGNES, DIANA et K-Medoids sont exécutés sur un sous-échantillon de 1&nbsp;500 sessions (coût quadratique).
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title">Résultats du clustering (k = 2, 8 et 9)</div>
+        <div class="card-desc">Silhouette (à maximiser), Davies-Bouldin (à minimiser), ARI</div></div></div>
+        <div class="table-container"><table class="benchmark-table"><thead><tr>
+          <th>Algorithme</th><th>k</th><th>Silhouette</th><th>Davies-Bouldin</th><th>ARI / label</th><th>ARI / profil</th>
+        </tr></thead><tbody id="clusterBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- TAB 6: Course Concepts -->
+    <div id="tab-course" class="tab-panel">
+      <div class="card">
+        <div class="card-title" style="margin-bottom: 16px;">🎓 Alignement avec le Cours de Data Mining & Classification</div>
+
+        <div class="edu-alert warning">
+          <div class="edu-alert-title">1. Le « Piège de l'Accuracy » et la Règle d'Or de Zero-R</div>
+          <p>Le classifieur <strong>Zero-R</strong> prédit toujours la classe majoritaire sans regarder les variables explicatives. Ici il répond « bot » pour toutes les sessions : accuracy <strong>58.33%</strong>  rappel de 100% sur les bots  mais <strong>spécificité de 0%</strong> : les 10 000 sessions humaines seraient toutes bloquées.</p>
+          <p style="margin-top: 6px;"><em>Règle d'or du cours :</em> son F1 de la classe bot (0.7368) paraît correct parce que la classe positive est majoritaire ; le <strong>F1 macro (0.3684)</strong> et la spécificité nulle révèlent l'absence d'apprentissage. L'accuracy de Zero-R est le <strong>seuil plancher universel</strong>.</p>
+        </div>
+
+        <div class="edu-alert info">
+          <div class="edu-alert-title">2. One-R (Decision Stump) : La puissance d'une seule règle</div>
+          <p>One-R (Holte, 1993) retient la meilleure coupure univariée : ici <code>requests_per_minute ≤ 55.63</code> ➔ humain, sinon bot. Cette seule règle atteint F1 = <strong>0.8802</strong> (accuracy 0.8738) contre 0.7368 pour Zero-R : une baseline interprétable essentielle pour juger du gain des arbres plus profonds et des forêts.</p>
+        </div>
+
+        <div class="edu-alert success">
+          <div class="edu-alert-title">3. Test de robustesse : retirer la variable dominante</div>
+          <p>Sans <code>requests_per_minute</code>, le meilleur F1 est <strong>1.0000</strong> contre 1.0000 avec les 11 variables : le signal est <strong>redondant</strong> : volume de requêtes, diversité et entropie des chemins permettent de retrouver presque toute l'information du débit. Le modèle le plus affecté est « One-R (1 Règle) » (écart de F1 de 0.0004 entre les deux scénarios).</p>
+        </div>
+
+        <div class="edu-alert">
+          <div class="edu-alert-title">4. Biais d'hypothèse : Naïve Bayes face aux modèles non paramétriques</div>
+          <p>Le Naïve Bayes plafonne à F1 = <strong>0.9599</strong> (rappel 0.9229) alors que l'arbre de décision atteint 0.9999 et la Random Forest 1.0000. Les variables étant corrélées (volume, chemins distincts, entropie), l'hypothèse d'indépendance conditionnelle est violée : l'erreur est un <strong>biais du modèle</strong>, pas un manque de données.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    <div class="container">
+      Équipe : SIAD05 · SIAD13 · SIAD06 · SIAD24 · RSD024 • Généré automatiquement par src/generate_report.py • 5-Fold Stratified Cross-Validation • Scikit-Learn
+    </div>
+  </footer>
+
+  <script>
+    // Embedded Data from Python
+    const RAW_DATA = {"full": {"Aléatoire (Uniform)": {"model_name": "Aléatoire (Uniform)", "tier": "1. Baseline Aléatoire", "type": "Dummy / Random", "description": "Tirage équiprobable pur (1/K) sans aucun a priori.", "course_note": "Score plancher théorique d'un classifieur sans information.", "fit_time": 0.0, "accuracy": {"mean": 0.4943, "std": 0.0086, "str": "0.4943 ± 0.0086"}, "precision": {"mean": 0.5775, "std": 0.0086, "str": "0.5775 ± 0.0086"}, "recall": {"mean": 0.4958, "std": 0.0074, "str": "0.4958 ± 0.0074"}, "f1_score": {"mean": 0.5335, "std": 0.008, "str": "0.5335 ± 0.0080"}, "precision_macro": {"mean": 0.4941, "std": 0.0086, "str": "0.4941 ± 0.0086"}, "recall_macro": {"mean": 0.4939, "std": 0.0089, "str": "0.4939 ± 0.0089"}, "f1_macro": {"mean": 0.4906, "std": 0.0087, "str": "0.4906 ± 0.0087"}, "roc_auc": {"mean": 0.5, "std": 0.0, "str": "0.5000 ± 0.0000"}, "ap": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "confusion_matrix": [[4921, 5079], [7059, 6941]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "auc": 0.5}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833], "ap": 0.5833}, "feature_importances": null}, "Zero-R (Majoritaire)": {"model_name": "Zero-R (Majoritaire)", "tier": "2. Baseline Zero-R", "type": "Zero-Rule (Majority)", "description": "Prédit systématiquement la classe majoritaire de l'entraînement (ici : bot).", "course_note": "Seuil plancher universel d'accuracy.", "fit_time": 0.0, "accuracy": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "precision": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 0.7368, "std": 0.0, "str": "0.7368 ± 0.0000"}, "precision_macro": {"mean": 0.2917, "std": 0.0, "str": "0.2917 ± 0.0000"}, "recall_macro": {"mean": 0.5, "std": 0.0, "str": "0.5000 ± 0.0000"}, "f1_macro": {"mean": 0.3684, "std": 0.0, "str": "0.3684 ± 0.0000"}, "roc_auc": {"mean": 0.5, "std": 0.0, "str": "0.5000 ± 0.0000"}, "ap": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "confusion_matrix": [[0, 10000], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "auc": 0.5}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833], "ap": 0.5833}, "feature_importances": null}, "One-R (1 Règle)": {"model_name": "One-R (1 Règle)", "tier": "3. Baseline One-R", "type": "One-Rule (Decision Stump)", "description": "Arbre de profondeur 1 : une seule coupure sur la meilleure variable.", "course_note": "Baseline interprétable avant les modèles complexes.", "fit_time": 0.01, "accuracy": {"mean": 0.8738, "std": 0.0049, "str": "0.8738 ± 0.0049"}, "precision": {"mean": 0.9866, "std": 0.0015, "str": "0.9866 ± 0.0015"}, "recall": {"mean": 0.7945, "std": 0.0094, "str": "0.7945 ± 0.0094"}, "f1_score": {"mean": 0.8802, "std": 0.0054, "str": "0.8802 ± 0.0054"}, "precision_macro": {"mean": 0.8803, "std": 0.0034, "str": "0.8803 ± 0.0034"}, "recall_macro": {"mean": 0.8897, "std": 0.0041, "str": "0.8897 ± 0.0041"}, "f1_macro": {"mean": 0.8735, "std": 0.0049, "str": "0.8735 ± 0.0049"}, "roc_auc": {"mean": 0.8897, "std": 0.0041, "str": "0.8897 ± 0.0041"}, "ap": {"mean": 0.9037, "std": 0.0031, "str": "0.9037 ± 0.0031"}, "confusion_matrix": [[9849, 151], [2877, 11123]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 0.5414, 0.7955, 0.7974, 0.7994, 0.8013, 0.8033, 0.8052, 0.8072, 0.8091, 0.8111, 0.813, 0.8149, 0.8169, 0.8188, 0.8208, 0.8227, 0.8247, 0.8266, 0.8286, 0.8305, 0.8325, 0.8345, 0.8365, 0.8386, 0.8406, 0.8426, 0.8446, 0.8467, 0.8487, 0.8507, 0.8528, 0.8548, 0.8568, 0.8588, 0.8609, 0.8629, 0.8649, 0.8669, 0.869, 0.871, 0.873, 0.8751, 0.8772, 0.8793, 0.8815, 0.8836, 0.8857, 0.8878, 0.8899, 0.892, 0.8941, 0.8962, 0.8983, 0.9004, 0.9025, 0.9046, 0.9067, 0.9088, 0.9109, 0.913, 0.9152, 0.9173, 0.9194, 0.9215, 0.9237, 0.9258, 0.9279, 0.93, 0.9322, 0.9343, 0.9364, 0.9386, 0.9407, 0.9428, 0.9449, 0.9471, 0.9492, 0.9513, 0.9534, 0.9556, 0.9578, 0.96, 0.9622, 0.9644, 0.9667, 0.9689, 0.9711, 0.9733, 0.9755, 0.9778, 0.98, 0.9822, 0.9844, 0.9867, 0.9889, 0.9911, 0.9933, 0.9956, 0.9978, 1.0], "auc": 0.8897}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9872, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.9866, 0.8464, 0.8464, 0.8464, 0.8464, 0.7494, 0.7494, 0.7494, 0.7494, 0.6787, 0.6787, 0.6787, 0.6787, 0.6251, 0.6251, 0.6251, 0.6251, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833], "ap": 0.9037}, "feature_importances": null}, "Arbre de Décision (DT)": {"model_name": "Arbre de Décision (DT)", "tier": "4. Modèle Simple", "type": "Decision Tree", "description": "Arbre de décision élagué (Gini).", "course_note": "Partition récursive de l'espace.", "fit_time": 0.04, "accuracy": {"mean": 0.9999, "std": 0.0002, "str": "0.9999 ± 0.0002"}, "precision": {"mean": 0.9999, "std": 0.0003, "str": "0.9999 ± 0.0003"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 0.9999, "std": 0.0001, "str": "0.9999 ± 0.0001"}, "precision_macro": {"mean": 0.9999, "std": 0.0001, "str": "0.9999 ± 0.0001"}, "recall_macro": {"mean": 0.9999, "std": 0.0002, "str": "0.9999 ± 0.0002"}, "f1_macro": {"mean": 0.9999, "std": 0.0002, "str": "0.9999 ± 0.0002"}, "roc_auc": {"mean": 0.9999, "std": 0.0002, "str": "0.9999 ± 0.0002"}, "ap": {"mean": 0.9999, "std": 0.0003, "str": "0.9999 ± 0.0003"}, "confusion_matrix": [[9998, 2], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 0.9999}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999], "ap": 0.9999}, "feature_importances": {"request_count": 0.0167, "distinct_paths": 0.3277, "path_entropy": 0.0, "static_asset_ratio": 0.0317, "error_rate": 0.0276, "not_found_rate": 0.0, "auth_failure_rate": 0.0, "requests_per_minute": 0.5936, "interval_cv": 0.0, "max_depth": 0.0, "distinct_depths": 0.0027}}, "Naïve Bayes (NB)": {"model_name": "Naïve Bayes (NB)", "tier": "4. Modèle Simple", "type": "Probabilistic / Bayesian", "description": "Naïve Bayes gaussien.", "course_note": "Indépendance conditionnelle des variables.", "fit_time": 0.01, "accuracy": {"mean": 0.955, "std": 0.0009, "str": "0.9550 ± 0.0009"}, "precision": {"mean": 0.9999, "std": 0.0002, "str": "0.9999 ± 0.0002"}, "recall": {"mean": 0.9229, "std": 0.0017, "str": "0.9229 ± 0.0017"}, "f1_score": {"mean": 0.9599, "std": 0.0008, "str": "0.9599 ± 0.0008"}, "precision_macro": {"mean": 0.9513, "std": 0.0009, "str": "0.9513 ± 0.0009"}, "recall_macro": {"mean": 0.9614, "std": 0.0008, "str": "0.9614 ± 0.0008"}, "f1_macro": {"mean": 0.9543, "std": 0.0009, "str": "0.9543 ± 0.0009"}, "roc_auc": {"mean": 0.9978, "std": 0.0002, "str": "0.9978 ± 0.0002"}, "ap": {"mean": 0.9985, "std": 0.0002, "str": "0.9985 ± 0.0002"}, "confusion_matrix": [[9999, 1], [1079, 12921]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.9036, 0.9621, 0.9768, 0.9776, 0.9829, 0.984, 0.9851, 0.9889, 0.9899, 0.9919, 0.9931, 0.9939, 0.9949, 0.9964, 0.9975, 0.9978, 0.9983, 0.9986, 0.9989, 0.9999, 0.9999, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 0.9978}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.9999, 0.9999, 0.9996, 0.9996, 0.9994, 0.9953, 0.9908, 0.975, 0.9441, 0.8725], "ap": 0.9985}, "feature_importances": null}, "K-Plus Proches Voisins (KNN)": {"model_name": "K-Plus Proches Voisins (KNN)", "tier": "4. Modèle Simple", "type": "Instance-based (Lazy Learning)", "description": "K plus proches voisins.", "course_note": "Vote de voisinage sur variables standardisées.", "fit_time": 0.03, "accuracy": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[10000, 0], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "ap": 1.0}, "feature_importances": null}, "Régression Logistique (LR)": {"model_name": "Régression Logistique (LR)", "tier": "5. Modèle Linéaire & Noyau", "type": "Linear / Discriminative", "description": "Régression logistique régularisée.", "course_note": "Frontière linéaire sur variables standardisées.", "fit_time": 0.03, "accuracy": {"mean": 0.9992, "std": 0.0006, "str": "0.9992 ± 0.0006"}, "precision": {"mean": 0.9998, "std": 0.0003, "str": "0.9998 ± 0.0003"}, "recall": {"mean": 0.9989, "std": 0.0008, "str": "0.9989 ± 0.0008"}, "f1_score": {"mean": 0.9994, "std": 0.0005, "str": "0.9994 ± 0.0005"}, "precision_macro": {"mean": 0.9991, "std": 0.0006, "str": "0.9991 ± 0.0006"}, "recall_macro": {"mean": 0.9993, "std": 0.0005, "str": "0.9993 ± 0.0005"}, "f1_macro": {"mean": 0.9992, "std": 0.0006, "str": "0.9992 ± 0.0006"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[9997, 3], [15, 13985]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.9966, 0.9996, 0.9999, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.9838], "ap": 1.0}, "feature_importances": null}, "SVM (Support Vector Machine)": {"model_name": "SVM (Support Vector Machine)", "tier": "5. Modèle Linéaire & Noyau", "type": "Kernel / Margin Maximizer", "description": "SVM à noyau RBF.", "course_note": "Maximisation de la marge.", "fit_time": 0.11, "accuracy": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[10000, 0], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "ap": 1.0}, "feature_importances": null}, "Random Forest (RF)": {"model_name": "Random Forest (RF)", "tier": "6. Ensemble Learning (Bagging)", "type": "Ensemble (Bagging)", "description": "Forêt aléatoire.", "course_note": "Agrégation d'arbres décorrélés.", "fit_time": 0.74, "accuracy": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[10000, 0], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "ap": 1.0}, "feature_importances": {"request_count": 0.1716, "distinct_paths": 0.1311, "path_entropy": 0.0922, "static_asset_ratio": 0.0705, "error_rate": 0.0726, "not_found_rate": 0.0182, "auth_failure_rate": 0.0068, "requests_per_minute": 0.3373, "interval_cv": 0.0523, "max_depth": 0.0072, "distinct_depths": 0.0402}}}, "no_rate": {"Aléatoire (Uniform)": {"model_name": "Aléatoire (Uniform)", "tier": "1. Baseline Aléatoire", "type": "Dummy / Random", "description": "Tirage équiprobable pur (1/K) sans aucun a priori.", "course_note": "Score plancher théorique d'un classifieur sans information.", "fit_time": 0.0, "accuracy": {"mean": 0.4943, "std": 0.0086, "str": "0.4943 ± 0.0086"}, "precision": {"mean": 0.5775, "std": 0.0086, "str": "0.5775 ± 0.0086"}, "recall": {"mean": 0.4958, "std": 0.0074, "str": "0.4958 ± 0.0074"}, "f1_score": {"mean": 0.5335, "std": 0.008, "str": "0.5335 ± 0.0080"}, "precision_macro": {"mean": 0.4941, "std": 0.0086, "str": "0.4941 ± 0.0086"}, "recall_macro": {"mean": 0.4939, "std": 0.0089, "str": "0.4939 ± 0.0089"}, "f1_macro": {"mean": 0.4906, "std": 0.0087, "str": "0.4906 ± 0.0087"}, "roc_auc": {"mean": 0.5, "std": 0.0, "str": "0.5000 ± 0.0000"}, "ap": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "confusion_matrix": [[4921, 5079], [7059, 6941]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "auc": 0.5}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833], "ap": 0.5833}, "feature_importances": null}, "Zero-R (Majoritaire)": {"model_name": "Zero-R (Majoritaire)", "tier": "2. Baseline Zero-R", "type": "Zero-Rule (Majority)", "description": "Prédit systématiquement la classe majoritaire de l'entraînement (ici : bot).", "course_note": "Seuil plancher universel d'accuracy.", "fit_time": 0.0, "accuracy": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "precision": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 0.7368, "std": 0.0, "str": "0.7368 ± 0.0000"}, "precision_macro": {"mean": 0.2917, "std": 0.0, "str": "0.2917 ± 0.0000"}, "recall_macro": {"mean": 0.5, "std": 0.0, "str": "0.5000 ± 0.0000"}, "f1_macro": {"mean": 0.3684, "std": 0.0, "str": "0.3684 ± 0.0000"}, "roc_auc": {"mean": 0.5, "std": 0.0, "str": "0.5000 ± 0.0000"}, "ap": {"mean": 0.5833, "std": 0.0, "str": "0.5833 ± 0.0000"}, "confusion_matrix": [[0, 10000], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "auc": 0.5}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833, 0.5833], "ap": 0.5833}, "feature_importances": null}, "One-R (1 Règle)": {"model_name": "One-R (1 Règle)", "tier": "3. Baseline One-R", "type": "One-Rule (Decision Stump)", "description": "Arbre de profondeur 1 : une seule coupure sur la meilleure variable.", "course_note": "Baseline interprétable avant les modèles complexes.", "fit_time": 0.01, "accuracy": {"mean": 0.8426, "std": 0.0074, "str": "0.8426 ± 0.0074"}, "precision": {"mean": 0.7933, "std": 0.008, "str": "0.7933 ± 0.0080"}, "recall": {"mean": 0.9875, "std": 0.0015, "str": "0.9875 ± 0.0015"}, "f1_score": {"mean": 0.8798, "std": 0.0049, "str": "0.8798 ± 0.0049"}, "precision_macro": {"mean": 0.8834, "std": 0.0045, "str": "0.8834 ± 0.0045"}, "recall_macro": {"mean": 0.8136, "std": 0.0088, "str": "0.8136 ± 0.0088"}, "f1_macro": {"mean": 0.8259, "std": 0.009, "str": "0.8259 ± 0.0090"}, "roc_auc": {"mean": 0.8136, "std": 0.0088, "str": "0.8136 ± 0.0088"}, "ap": {"mean": 0.7907, "std": 0.0079, "str": "0.7907 ± 0.0079"}, "confusion_matrix": [[6397, 3603], [175, 13825]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 0.0253, 0.0506, 0.076, 0.1013, 0.1266, 0.1519, 0.1772, 0.2029, 0.23, 0.2571, 0.2842, 0.3113, 0.3384, 0.3655, 0.3926, 0.4199, 0.4472, 0.4745, 0.5018, 0.5291, 0.5564, 0.5837, 0.6118, 0.6402, 0.6686, 0.697, 0.7254, 0.7538, 0.7823, 0.8113, 0.8405, 0.8697, 0.8989, 0.9282, 0.9574, 0.9866, 0.9877, 0.9878, 0.988, 0.9882, 0.9883, 0.9885, 0.9887, 0.9888, 0.989, 0.9892, 0.9894, 0.9895, 0.9897, 0.9899, 0.99, 0.9902, 0.9904, 0.9905, 0.9907, 0.9909, 0.991, 0.9912, 0.9914, 0.9916, 0.9917, 0.9919, 0.9921, 0.9923, 0.9925, 0.9927, 0.9929, 0.9931, 0.9933, 0.9935, 0.9937, 0.994, 0.9942, 0.9944, 0.9946, 0.9948, 0.995, 0.9952, 0.9954, 0.9956, 0.9958, 0.996, 0.9962, 0.9964, 0.9966, 0.9968, 0.997, 0.9973, 0.9975, 0.9977, 0.9979, 0.9982, 0.9984, 0.9986, 0.9989, 0.9991, 0.9993, 0.9995, 0.9998, 1.0], "auc": 0.8136}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.7933, 0.6921, 0.5833], "ap": 0.7907}, "feature_importances": null}, "Arbre de Décision (DT)": {"model_name": "Arbre de Décision (DT)", "tier": "4. Modèle Simple", "type": "Decision Tree", "description": "Arbre de décision élagué (Gini).", "course_note": "Partition récursive de l'espace.", "fit_time": 0.03, "accuracy": {"mean": 0.9995, "std": 0.0003, "str": "0.9995 ± 0.0003"}, "precision": {"mean": 0.9992, "std": 0.0003, "str": "0.9992 ± 0.0003"}, "recall": {"mean": 0.9999, "std": 0.0002, "str": "0.9999 ± 0.0002"}, "f1_score": {"mean": 0.9995, "std": 0.0002, "str": "0.9995 ± 0.0002"}, "precision_macro": {"mean": 0.9995, "std": 0.0003, "str": "0.9995 ± 0.0003"}, "recall_macro": {"mean": 0.9994, "std": 0.0003, "str": "0.9994 ± 0.0003"}, "f1_macro": {"mean": 0.9994, "std": 0.0003, "str": "0.9994 ± 0.0003"}, "roc_auc": {"mean": 0.9996, "std": 0.0003, "str": "0.9996 ± 0.0003"}, "ap": {"mean": 0.9994, "std": 0.0004, "str": "0.9994 ± 0.0004"}, "confusion_matrix": [[9989, 11], [2, 13998]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.0, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 0.9996}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.9995, 0.5833], "ap": 0.9994}, "feature_importances": {"request_count": 0.4824, "distinct_paths": 0.0017, "path_entropy": 0.0058, "static_asset_ratio": 0.0249, "error_rate": 0.0, "not_found_rate": 0.0, "auth_failure_rate": 0.0001, "interval_cv": 0.4256, "max_depth": 0.0, "distinct_depths": 0.0596}}, "Naïve Bayes (NB)": {"model_name": "Naïve Bayes (NB)", "tier": "4. Modèle Simple", "type": "Probabilistic / Bayesian", "description": "Naïve Bayes gaussien.", "course_note": "Indépendance conditionnelle des variables.", "fit_time": 0.01, "accuracy": {"mean": 0.9587, "std": 0.0011, "str": "0.9587 ± 0.0011"}, "precision": {"mean": 0.9996, "std": 0.0002, "str": "0.9996 ± 0.0002"}, "recall": {"mean": 0.9295, "std": 0.002, "str": "0.9295 ± 0.0020"}, "f1_score": {"mean": 0.9633, "std": 0.001, "str": "0.9633 ± 0.0010"}, "precision_macro": {"mean": 0.9549, "std": 0.0011, "str": "0.9549 ± 0.0011"}, "recall_macro": {"mean": 0.9645, "std": 0.0009, "str": "0.9645 ± 0.0009"}, "f1_macro": {"mean": 0.958, "std": 0.0011, "str": "0.9580 ± 0.0011"}, "roc_auc": {"mean": 0.9981, "std": 0.0002, "str": "0.9981 ± 0.0002"}, "ap": {"mean": 0.9987, "std": 0.0002, "str": "0.9987 ± 0.0002"}, "confusion_matrix": [[9995, 5], [987, 13013]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.9038, 0.9624, 0.9772, 0.9796, 0.9849, 0.9851, 0.9859, 0.9897, 0.9921, 0.9939, 0.9945, 0.995, 0.9961, 0.9972, 0.9978, 0.9986, 0.9987, 0.9989, 0.9997, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 0.9981}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.9999, 0.9999, 0.9996, 0.9996, 0.9995, 0.9964, 0.9908, 0.9784, 0.9508, 0.8808], "ap": 0.9987}, "feature_importances": null}, "K-Plus Proches Voisins (KNN)": {"model_name": "K-Plus Proches Voisins (KNN)", "tier": "4. Modèle Simple", "type": "Instance-based (Lazy Learning)", "description": "K plus proches voisins.", "course_note": "Vote de voisinage sur variables standardisées.", "fit_time": 0.02, "accuracy": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[10000, 0], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "ap": 1.0}, "feature_importances": null}, "Régression Logistique (LR)": {"model_name": "Régression Logistique (LR)", "tier": "5. Modèle Linéaire & Noyau", "type": "Linear / Discriminative", "description": "Régression logistique régularisée.", "course_note": "Frontière linéaire sur variables standardisées.", "fit_time": 0.03, "accuracy": {"mean": 0.9991, "std": 0.0006, "str": "0.9991 ± 0.0006"}, "precision": {"mean": 0.9997, "std": 0.0003, "str": "0.9997 ± 0.0003"}, "recall": {"mean": 0.9988, "std": 0.0009, "str": "0.9988 ± 0.0009"}, "f1_score": {"mean": 0.9992, "std": 0.0005, "str": "0.9992 ± 0.0005"}, "precision_macro": {"mean": 0.999, "std": 0.0007, "str": "0.9990 ± 0.0007"}, "recall_macro": {"mean": 0.9992, "std": 0.0005, "str": "0.9992 ± 0.0005"}, "f1_macro": {"mean": 0.9991, "std": 0.0006, "str": "0.9991 ± 0.0006"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[9996, 4], [17, 13983]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [0.9961, 0.9994, 0.9996, 0.9998, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.977], "ap": 1.0}, "feature_importances": null}, "SVM (Support Vector Machine)": {"model_name": "SVM (Support Vector Machine)", "tier": "5. Modèle Linéaire & Noyau", "type": "Kernel / Margin Maximizer", "description": "SVM à noyau RBF.", "course_note": "Maximisation de la marge.", "fit_time": 0.11, "accuracy": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[10000, 0], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "ap": 1.0}, "feature_importances": null}, "Random Forest (RF)": {"model_name": "Random Forest (RF)", "tier": "6. Ensemble Learning (Bagging)", "type": "Ensemble (Bagging)", "description": "Forêt aléatoire.", "course_note": "Agrégation d'arbres décorrélés.", "fit_time": 0.54, "accuracy": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_score": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "precision_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "recall_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "f1_macro": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "roc_auc": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "ap": {"mean": 1.0, "std": 0.0, "str": "1.0000 ± 0.0000"}, "confusion_matrix": [[10000, 0], [0, 14000]], "roc_curve": {"fpr": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "tpr": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "auc": 1.0}, "pr_curve": {"recall": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.3, 0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.56, 0.57, 0.58, 0.59, 0.6, 0.61, 0.62, 0.63, 0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.89, 0.9, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0], "precision": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "ap": 1.0}, "feature_importances": {"request_count": 0.2954, "distinct_paths": 0.1699, "path_entropy": 0.0987, "static_asset_ratio": 0.0814, "error_rate": 0.1302, "not_found_rate": 0.033, "auth_failure_rate": 0.0123, "interval_cv": 0.1129, "max_depth": 0.0047, "distinct_depths": 0.0615}}}};
+    const PROFILE = {"name": "ATS Bot Detector (modèle 1)", "total_samples": 24000, "num_features": 11, "target_column": "label", "distribution": {"0": 10000, "1": 14000}, "percentages": {"0": 41.7, "1": 58.3}, "imbalance_ratio": 1.4, "missing_count": 0, "duplicate_count": 0};
+    const EXTRA = {"profiles": [{"profile": "human", "label": 0, "n": 5830, "request_count": 20.0, "requests_per_minute": 33.27, "path_entropy": 2.71, "static_asset_ratio": 0.75, "error_rate": 0.0}, {"profile": "api_client", "label": 0, "n": 3335, "request_count": 9.0, "requests_per_minute": 6.84, "path_entropy": 3.0, "static_asset_ratio": 0.0, "error_rate": 0.0}, {"profile": "returning_visitor", "label": 0, "n": 3335, "request_count": 7.0, "requests_per_minute": 7.72, "path_entropy": 2.2, "static_asset_ratio": 0.2, "error_rate": 0.0}, {"profile": "scanner", "label": 1, "n": 4165, "request_count": 28.0, "requests_per_minute": 200.58, "path_entropy": 2.82, "static_asset_ratio": 0.0, "error_rate": 0.96}, {"profile": "scraper", "label": 1, "n": 4165, "request_count": 34.0, "requests_per_minute": 116.38, "path_entropy": 5.09, "static_asset_ratio": 0.0, "error_rate": 0.0}, {"profile": "headless_browser", "label": 1, "n": 3335, "request_count": 109.0, "requests_per_minute": 123.38, "path_entropy": 3.5, "static_asset_ratio": 0.75, "error_rate": 0.0}, {"profile": "polite_scraper", "label": 1, "n": 3335, "request_count": 24.0, "requests_per_minute": 17.8, "path_entropy": 4.23, "static_asset_ratio": 0.29, "error_rate": 0.0}, {"profile": "brute_force", "label": 1, "n": 2500, "request_count": 27.0, "requests_per_minute": 100.88, "path_entropy": -0.0, "static_asset_ratio": 0.0, "error_rate": 1.0}], "tests": [{"id": "H1", "hypothesis": "Débit de requêtes : humain vs bot", "test": "Mann-Whitney U", "p_fdr": 0.0, "effect": 0.8188342674285715, "effect_name": "r biserial (rangs)", "decision": "Rejeter H0"}, {"id": "H2", "hypothesis": "Régularité des intervalles : humain vs bot", "test": "Mann-Whitney U", "p_fdr": 6.809554671084633e-63, "effect": -0.1131783497142857, "effect_name": "r biserial (rangs)", "decision": "Rejeter H0"}, {"id": "H3", "hypothesis": "Entropie des chemins : humain vs bot", "test": "Mann-Whitney U", "p_fdr": 0.0, "effect": 0.5435575222857143, "effect_name": "r biserial (rangs)", "decision": "Rejeter H0"}, {"id": "H4", "hypothesis": "Échecs d'authentification (>0) vs label", "test": "Chi-deux", "p_fdr": 0.0, "effect": 0.2547012803928677, "effect_name": "V de Cramér", "decision": "Rejeter H0"}, {"id": "H5", "hypothesis": "static_asset_ratio entre les 8 profils", "test": "Kruskal-Wallis", "p_fdr": 0.0, "effect": 0.9305871633790253, "effect_name": "êta² (H)", "decision": "Rejeter H0"}, {"id": "H6", "hypothesis": "request_count vs requests_per_minute", "test": "Spearman", "p_fdr": 0.0, "effect": 0.7049680779637866, "effect_name": "rho de Spearman", "decision": "Rejeter H0"}], "test_metrics": [{"model": "KNN", "accuracy": 1.0, "precision": 1.0, "recall": 1.0, "f1": 1.0, "roc_auc": 1.0, "cv_f1": 1.0, "cv_f1_std": 0.0}, {"model": "Random Forest", "accuracy": 1.0, "precision": 1.0, "recall": 1.0, "f1": 1.0, "roc_auc": 1.0, "cv_f1": 1.0, "cv_f1_std": 0.0}, {"model": "SVM", "accuracy": 1.0, "precision": 1.0, "recall": 1.0, "f1": 1.0, "roc_auc": 1.0, "cv_f1": 1.0, "cv_f1_std": 0.0}, {"model": "Decision Tree", "accuracy": 0.9998333333333334, "precision": 0.9997143673236218, "recall": 1.0, "f1": 0.999857163262391, "roc_auc": 0.9998, "cv_f1": 0.9999285969296678, "cv_f1_std": 0.000142806140664}, {"model": "Logistic Regression", "accuracy": 0.9998333333333334, "precision": 0.9997143673236218, "recall": 1.0, "f1": 0.999857163262391, "roc_auc": 1.0, "cv_f1": 0.9993567343929864, "cv_f1_std": 0.0004874701104656}, {"model": "Naive Bayes", "accuracy": 0.9526666666666668, "precision": 0.9993788819875776, "recall": 0.9194285714285716, "f1": 0.9577380952380952, "roc_auc": 0.9983446857142856, "cv_f1": 0.9598833303178612, "cv_f1_std": 0.0008420783111822}, {"model": "One-R", "accuracy": 0.8736666666666667, "precision": 0.9872068230277186, "recall": 0.7937142857142857, "f1": 0.8799493189737092, "roc_auc": 0.8896571428571429, "cv_f1": 0.8801624863111337, "cv_f1_std": 0.0053759874112993}, {"model": "Zero-R", "accuracy": 0.5833333333333334, "precision": 0.5833333333333334, "recall": 1.0, "f1": 0.7368421052631579, "roc_auc": 0.5, "cv_f1": 0.7368421052631579, "cv_f1_std": 0.0}], "errors": {"models": ["Zero-R", "One-R", "KNN", "Decision Tree", "Random Forest", "Naive Bayes", "Logistic Regression", "SVM"], "rows": [{"profile": "api_client", "n_test": 667, "errors": {"Zero-R": 667, "One-R": 0, "KNN": 0, "Decision Tree": 0, "Random Forest": 0, "Naive Bayes": 0, "Logistic Regression": 0, "SVM": 0}}, {"profile": "brute_force", "n_test": 500, "errors": {"Zero-R": 0, "One-R": 41, "KNN": 0, "Decision Tree": 0, "Random Forest": 0, "Naive Bayes": 0, "Logistic Regression": 0, "SVM": 0}}, {"profile": "headless_browser", "n_test": 667, "errors": {"Zero-R": 0, "One-R": 0, "KNN": 0, "Decision Tree": 0, "Random Forest": 0, "Naive Bayes": 0, "Logistic Regression": 0, "SVM": 0}}, {"profile": "human", "n_test": 1166, "errors": {"Zero-R": 1166, "One-R": 36, "KNN": 0, "Decision Tree": 1, "Random Forest": 0, "Naive Bayes": 0, "Logistic Regression": 0, "SVM": 0}}, {"profile": "polite_scraper", "n_test": 667, "errors": {"Zero-R": 0, "One-R": 667, "KNN": 0, "Decision Tree": 0, "Random Forest": 0, "Naive Bayes": 282, "Logistic Regression": 0, "SVM": 0}}, {"profile": "returning_visitor", "n_test": 667, "errors": {"Zero-R": 667, "One-R": 0, "KNN": 0, "Decision Tree": 0, "Random Forest": 0, "Naive Bayes": 2, "Logistic Regression": 1, "SVM": 0}}, {"profile": "scanner", "n_test": 833, "errors": {"Zero-R": 0, "One-R": 1, "KNN": 0, "Decision Tree": 0, "Random Forest": 0, "Naive Bayes": 0, "Logistic Regression": 0, "SVM": 0}}, {"profile": "scraper", "n_test": 833, "errors": {"Zero-R": 0, "One-R": 13, "KNN": 0, "Decision Tree": 0, "Random Forest": 0, "Naive Bayes": 0, "Logistic Regression": 0, "SVM": 0}}, {"profile": "TOTAL", "n_test": 6000, "errors": {"Zero-R": 2500, "One-R": 758, "KNN": 0, "Decision Tree": 1, "Random Forest": 0, "Naive Bayes": 284, "Logistic Regression": 1, "SVM": 0}}]}, "clustering": [{"algo": "K-Means (k-means++)", "k": 2, "silhouette": 0.2896781121195278, "dbi": 1.714679637049651, "ari_label": 0.0161933202528384, "ari_profile": 0.2420076534882315}, {"algo": "K-Means (random)", "k": 2, "silhouette": 0.2105093506714335, "dbi": 1.8165532327697111, "ari_label": 0.2484142005817131, "ari_profile": 0.2012370954207903}, {"algo": "K-Means (k-means++)", "k": 8, "silhouette": 0.6469441118996818, "dbi": 0.6765218081378255, "ari_label": 0.2490846849353436, "ari_profile": 0.9834660382948796}, {"algo": "K-Means (random)", "k": 8, "silhouette": 0.5905101154894618, "dbi": 0.6916298856379197, "ari_label": 0.2697667099098494, "ari_profile": 0.8481500672929592}, {"algo": "K-Means (k-means++)", "k": 9, "silhouette": 0.6718740202753256, "dbi": 0.5436579631599505, "ari_label": 0.2407964438194895, "ari_profile": 0.9715476366790508}, {"algo": "K-Means (random)", "k": 9, "silhouette": 0.544006840536244, "dbi": 0.7832476328516097, "ari_label": 0.2341211522980436, "ari_profile": 0.7592093355713146}, {"algo": "K-Medoids (PAM)", "k": 2, "silhouette": 0.3818473330609577, "dbi": 1.2952983364803257, "ari_label": 0.0482687039864216, "ari_profile": 0.1453501938846222}, {"algo": "AGNES (ward)", "k": 2, "silhouette": 0.3818473330609577, "dbi": 1.2952983364803257, "ari_label": 0.0482687039864216, "ari_profile": 0.1453501938846222}, {"algo": "AGNES (complete)", "k": 2, "silhouette": 0.4178633411631793, "dbi": 0.6664236794093099, "ari_label": -0.0248470247175515, "ari_profile": 0.0469956024276434}, {"algo": "AGNES (single)", "k": 2, "silhouette": 0.4178633411631793, "dbi": 0.6664236794093099, "ari_label": -0.0248470247175515, "ari_profile": 0.0469956024276434}, {"algo": "DIANA", "k": 2, "silhouette": 0.4178633411631793, "dbi": 0.6664236794093099, "ari_label": -0.0248470247175515, "ari_profile": 0.0469956024276434}, {"algo": "K-Medoids (PAM)", "k": 8, "silhouette": 0.3804085853670613, "dbi": 1.12904398887254, "ari_label": 0.1561329672103518, "ari_profile": 0.6690841327789737}, {"algo": "AGNES (ward)", "k": 8, "silhouette": 0.6437177458778234, "dbi": 0.6707393627059048, "ari_label": 0.2496314057992446, "ari_profile": 1.0}, {"algo": "AGNES (complete)", "k": 8, "silhouette": 0.6350766897957554, "dbi": 0.5844770725205155, "ari_label": 0.2717956795833649, "ari_profile": 0.909620687365604}, {"algo": "AGNES (single)", "k": 8, "silhouette": 0.2365732367672437, "dbi": 0.9213586017266874, "ari_label": 0.2655107490124753, "ari_profile": 0.4683681628881251}, {"algo": "DIANA", "k": 8, "silhouette": 0.4992199970078729, "dbi": 0.8657351540873117, "ari_label": 0.1656345426700601, "ari_profile": 0.7519744635114907}, {"algo": "K-Medoids (PAM)", "k": 9, "silhouette": 0.3503769170680862, "dbi": 1.1937464151919888, "ari_label": 0.1195777987966444, "ari_profile": 0.6455841619616642}, {"algo": "AGNES (ward)", "k": 9, "silhouette": 0.6638100645415839, "dbi": 0.5672364007507336, "ari_label": 0.2402270739327244, "ari_profile": 0.9781238776612312}, {"algo": "AGNES (complete)", "k": 9, "silhouette": 0.6638100645415839, "dbi": 0.5672364007507337, "ari_label": 0.2402270739327244, "ari_profile": 0.9781238776612312}, {"algo": "AGNES (single)", "k": 9, "silhouette": 0.2783274422228645, "dbi": 0.8882928401066001, "ari_label": 0.2186725808207708, "ari_profile": 0.5195079678223979}, {"algo": "DIANA", "k": 9, "silhouette": 0.5959418202002329, "dbi": 0.775790426921465, "ari_label": 0.2564002540517764, "ari_profile": 0.910605262899398}, {"algo": "K-Means++ (sous-éch.)", "k": 2, "silhouette": 0.3818473330609577, "dbi": 1.2952983364803257, "ari_label": 0.0482687039864216, "ari_profile": 0.1453501938846222}, {"algo": "K-Means++ (sous-éch.)", "k": 8, "silhouette": 0.6434303174111466, "dbi": 0.6647531527533492, "ari_label": 0.2448017179312581, "ari_profile": 0.9773481015182908}, {"algo": "K-Means++ (sous-éch.)", "k": 9, "silhouette": 0.6643818078191234, "dbi": 0.5599119297210516, "ari_label": 0.2388558873469237, "ari_profile": 0.9748951702040763}]};
+
+    // Mode hors ligne : sans Chart.js (CDN inaccessible) les tableaux restent utilisables
+    if (typeof Chart === 'undefined') {
+      window.Chart = function () { this.destroy = function () {}; };
+      window.Chart.defaults = {};
+      window.addEventListener('DOMContentLoaded', () => { document.getElementById('noChartBanner').style.display = 'block'; });
+    }
+
+    let currentScenario = 'full';
+    let chartInstances = {};
+
+    function setScenario(scen) {
+      currentScenario = scen;
+      document.getElementById('btnFull').classList.toggle('active', scen === 'full');
+      document.getElementById('btnNoRate').classList.toggle('active', scen === 'no_rate');
+      updateAllViews();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.getAttribute('onclick') === `switchTab('${tabId}')`));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === tabId));
+      if (window.history && history.replaceState) history.replaceState(null, '', '#' + tabId);
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      Chart.defaults.color = next === 'dark' ? '#94a3b8' : '#475569';
+      Chart.defaults.borderColor = next === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+      updateCharts();
+    }
+
+    function getTierClass(tier) {
+      if (tier.includes('Baseline')) return 'tier-baseline';
+      if (tier.includes('Simple')) return 'tier-simple';
+      if (tier.includes('Linéaire')) return 'tier-linear';
+      if (tier.includes('Ensemble')) return 'tier-ensemble';
+      if (tier.includes('Stacking')) return 'tier-stacking';
+      return 'tier-simple';
+    }
+
+    function deltaF1(name) {
+      const other = RAW_DATA[currentScenario === 'full' ? 'no_rate' : 'full'][name];
+      if (!other) return '-';
+      const d = RAW_DATA[currentScenario][name].f1_score.mean - other.f1_score.mean;
+      return (d > 0 ? '+' : '') + d.toFixed(4);
+    }
+
+    function filterTable() {
+      const q = document.getElementById('tableSearch').value.trim().toLowerCase();
+      Array.from(document.getElementById('tableBody').rows).forEach(r => {
+        r.style.display = r.innerText.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+
+    function exportCSV() {
+      const cols = ['accuracy', 'precision', 'recall', 'f1_score', 'f1_macro', 'roc_auc', 'ap'];
+      const lines = [['scenario', 'modele', 'palier', 'type'].concat(cols.flatMap(c => [c + '_mean', c + '_std'])).concat(['fit_time_s']).join(',')];
+      Object.keys(RAW_DATA).forEach(scen => Object.entries(RAW_DATA[scen]).forEach(([name, m]) => {
+        lines.push([scen, '"' + name + '"', '"' + m.tier + '"', '"' + m.type + '"']
+          .concat(cols.flatMap(c => [m[c].mean, m[c].std])).concat([m.fit_time]).join(','));
+      }));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'bot_detector_benchmark.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    function fmtP(p) { return p < 1e-300 ? '&lt; 1e-300' : p.toExponential(1); }
+    function effectLabel(v) { const a = Math.abs(v); return a >= 0.5 ? 'grand' : (a >= 0.2 ? 'moyen' : 'faible'); }
+
+    function renderExtraTabs() {
+      // --- Profils
+      document.getElementById('profilesBody').innerHTML = EXTRA.profiles.map(p => `
+        <tr><td style="font-weight:600;">${p.profile}</td>
+        <td><span class="pill ${p.label === 1 ? 'pill-bot' : 'pill-hum'}">${p.label === 1 ? 'Bot' : 'Légitime'}</span></td>
+        <td>${p.n.toLocaleString('fr-FR')}</td><td>${p.request_count}</td><td>${p.requests_per_minute}</td>
+        <td>${p.path_entropy}</td><td>${p.static_asset_ratio}</td><td>${p.error_rate}</td></tr>`).join('');
+      if (chartInstances.profiles) chartInstances.profiles.destroy();
+      chartInstances.profiles = new Chart(document.getElementById('chartProfiles'), {
+        type: 'bar',
+        data: { labels: EXTRA.profiles.map(p => p.profile),
+          datasets: [{ label: 'Sessions', data: EXTRA.profiles.map(p => p.n),
+            backgroundColor: EXTRA.profiles.map(p => p.label === 1 ? 'rgba(239,68,68,0.75)' : 'rgba(56,189,248,0.75)') }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      // --- Tests statistiques
+      document.getElementById('statsBody').innerHTML = EXTRA.tests.map(t => `
+        <tr><td style="font-weight:600;">${t.id}</td><td>${t.hypothesis}</td><td>${t.test}</td><td>${fmtP(t.p_fdr)}</td>
+        <td>${t.effect.toFixed(3)} <span class="score-std">(${effectLabel(t.effect)})</span></td>
+        <td><span class="pill ${t.decision === 'Rejeter H0' ? 'pill-ok' : 'pill-warn'}">${t.decision}</span></td></tr>`).join('');
+      if (chartInstances.effects) chartInstances.effects.destroy();
+      chartInstances.effects = new Chart(document.getElementById('chartEffects'), {
+        type: 'bar',
+        data: { labels: EXTRA.tests.map(t => t.id + ' · ' + t.effect_name),
+          datasets: [{ label: "Taille d'effet (|valeur|)", data: EXTRA.tests.map(t => Math.abs(t.effect)),
+            backgroundColor: EXTRA.tests.map(t => Math.abs(t.effect) >= 0.5 ? 'rgba(16,185,129,0.75)' : (Math.abs(t.effect) >= 0.2 ? 'rgba(56,189,248,0.75)' : 'rgba(245,158,11,0.75)')) }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { min: 0, max: 1 } } }
+      });
+
+      // --- Jeu de test
+      const best = Math.max(...EXTRA.test_metrics.map(m => m.f1));
+      document.getElementById('testBody').innerHTML = EXTRA.test_metrics.map(m => `
+        <tr><td style="font-weight:600;">${m.model}</td><td class="score-cell">${m.accuracy.toFixed(4)}</td>
+        <td class="score-cell">${m.precision.toFixed(4)}</td><td class="score-cell">${m.recall.toFixed(4)}</td>
+        <td class="score-cell ${m.f1 === best ? 'best-score' : ''}">${m.f1.toFixed(4)}</td>
+        <td class="score-cell">${m.roc_auc.toFixed(4)}</td><td class="score-cell">${m.cv_f1.toFixed(4)} <span class="score-std">±${m.cv_f1_std.toFixed(4)}</span></td></tr>`).join('');
+
+      // --- Erreurs par profil (carte de chaleur)
+      const models = EXTRA.errors.models;
+      document.getElementById('errorsHead').innerHTML = '<tr><th>Profil réel</th><th>n test</th>' + models.map(m => `<th>${m}</th>`).join('') + '</tr>';
+      document.getElementById('errorsBody').innerHTML = EXTRA.errors.rows.map(r => `
+        <tr><td style="font-weight:600;">${r.profile}</td><td>${r.n_test}</td>` + models.map(m => {
+          const e = r.errors[m], share = r.n_test ? e / r.n_test : 0;
+          return `<td class="heat-cell" style="background: rgba(239,68,68,${Math.min(0.85, share * 1.2).toFixed(2)});">${e}</td>`;
+        }).join('') + '</tr>').join('');
+
+      // --- Clustering
+      document.getElementById('clusterBody').innerHTML = EXTRA.clustering.map(c => `
+        <tr><td style="font-weight:600;">${c.algo}</td><td>${c.k}</td><td class="score-cell">${c.silhouette.toFixed(3)}</td>
+        <td class="score-cell">${c.dbi.toFixed(3)}</td><td class="score-cell">${c.ari_label.toFixed(3)}</td>
+        <td class="score-cell ${c.ari_profile >= 0.95 ? 'best-score' : ''}">${c.ari_profile.toFixed(3)}</td></tr>`).join('');
+    }
+
+    function renderScenarioChart() {
+      const names = Object.keys(RAW_DATA.full);
+      if (chartInstances.scenario) chartInstances.scenario.destroy();
+      chartInstances.scenario = new Chart(document.getElementById('chartScenarioF1'), {
+        type: 'bar',
+        data: { labels: names.map(n => n.replace(/ \(.*\)/, '')),
+          datasets: [
+            { label: '11 variables', data: names.map(n => RAW_DATA.full[n].f1_score.mean), backgroundColor: 'rgba(56,189,248,0.8)' },
+            { label: 'Sans requests_per_minute', data: names.map(n => RAW_DATA.no_rate[n].f1_score.mean), backgroundColor: 'rgba(245,158,11,0.8)' }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0.4, max: 1.02 } } }
+      });
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+      const data = RAW_DATA[currentScenario];
+      const modelNames = Object.keys(data);
+
+      // Find best values for highlighting
+      let maxAcc = -1, maxPrec = -1, maxRec = -1, maxF1 = -1, maxF1Macro = -1, maxRoc = -1, maxAp = -1;
+      modelNames.forEach(k => {
+        const m = data[k];
+        if (m.accuracy.mean > maxAcc) maxAcc = m.accuracy.mean;
+        if (m.precision.mean > maxPrec) maxPrec = m.precision.mean;
+        if (m.recall.mean > maxRec) maxRec = m.recall.mean;
+        if (m.f1_score.mean > maxF1) maxF1 = m.f1_score.mean;
+        if (m.f1_macro.mean > maxF1Macro) maxF1Macro = m.f1_macro.mean;
+        if (m.roc_auc.mean > maxRoc) maxRoc = m.roc_auc.mean;
+        if (m.ap.mean > maxAp) maxAp = m.ap.mean;
+      });
+
+      modelNames.forEach(name => {
+        const m = data[name];
+        const tr = document.createElement('tr');
+
+        const isZeroR = name.includes('Zero-R');
+
+        tr.innerHTML = `
+          <td style="font-weight: 600;">${name}</td>
+          <td><span class="tier-badge ${getTierClass(m.tier)}">${m.type}</span></td>
+          <td class="score-cell ${m.accuracy.mean === maxAcc ? 'best-score' : (isZeroR ? 'baseline-score' : '')}">
+            ${m.accuracy.mean.toFixed(4)} <span class="score-std">±${m.accuracy.std.toFixed(4)}</span>
+          </td>
+          <td class="score-cell ${m.precision.mean === maxPrec ? 'best-score' : ''}">
+            ${m.precision.mean.toFixed(4)} <span class="score-std">±${m.precision.std.toFixed(4)}</span>
+          </td>
+          <td class="score-cell ${m.recall.mean === maxRec ? 'best-score' : ''}">
+            ${m.recall.mean.toFixed(4)} <span class="score-std">±${m.recall.std.toFixed(4)}</span>
+          </td>
+          <td class="score-cell ${m.f1_score.mean === maxF1 ? 'best-score' : ''}">
+            ${m.f1_score.mean.toFixed(4)} <span class="score-std">±${m.f1_score.std.toFixed(4)}</span>
+          </td>
+          <td class="score-cell ${m.f1_macro.mean === maxF1Macro ? 'best-score' : ''}">
+            ${m.f1_macro.mean.toFixed(4)} <span class="score-std">±${m.f1_macro.std.toFixed(4)}</span>
+          </td>
+          <td class="score-cell ${m.roc_auc.mean === maxRoc ? 'best-score' : ''}">
+            ${m.roc_auc.mean.toFixed(4)} <span class="score-std">±${m.roc_auc.std.toFixed(4)}</span>
+          </td>
+          <td class="score-cell ${m.ap.mean === maxAp ? 'best-score' : ''}">
+            ${m.ap.mean.toFixed(4)} <span class="score-std">±${m.ap.std.toFixed(4)}</span>
+          </td>
+          <td class="score-cell" style="color: var(--text-dim);">${m.fit_time.toFixed(2)}s</td>
+          <td class="score-cell" style="color: var(--text-dim);">${deltaF1(name)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderConfusionMatrices() {
+      const container = document.getElementById('cmContainer');
+      container.innerHTML = '';
+      const data = RAW_DATA[currentScenario];
+
+      // Showcase key models: Zero-R, One-R, Naive Bayes, Decision Tree, KNN, Random Forest
+      const featured = ['Zero-R (Majoritaire)', 'One-R (1 Règle)', 'Naïve Bayes (NB)', 'Arbre de Décision (DT)', 'K-Plus Proches Voisins (KNN)', 'Random Forest (RF)'];
+
+      featured.forEach(name => {
+        if (!data[name]) return;
+        const m = data[name];
+        const cm = m.confusion_matrix; // [[TN, FP], [FN, TP]]
+        const tn = cm[0][0], fp = cm[0][1], fn = cm[1][0], tp = cm[1][1];
+        const total = tn + fp + fn + tp;
+
+        const card = document.createElement('div');
+        card.className = 'cm-card';
+        card.innerHTML = `
+          <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 4px;">${name}</div>
+          <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 10px;">${m.type}</div>
+          <div class="cm-grid">
+            <div></div>
+            <div class="cm-header">Prédit: Humain (0)</div>
+            <div class="cm-header">Prédit: Bot (1)</div>
+
+            <div class="cm-header" style="text-align: right;">Réel: 0</div>
+            <div class="cm-box cm-tn" title="Vrais Négatifs">${tn} <span style="font-size: 0.72rem; display:block;">TN (${(tn/total*100).toFixed(1)}%)</span></div>
+            <div class="cm-box cm-fp" title="Faux Positifs (humains bloqués)">${fp} <span style="font-size: 0.72rem; display:block;">FP (${(fp/total*100).toFixed(1)}%)</span></div>
+
+            <div class="cm-header" style="text-align: right;">Réel: 1</div>
+            <div class="cm-box cm-fn" title="Faux Négatifs (bots non détectés)">${fn} <span style="font-size: 0.72rem; display:block;">FN (${(fn/total*100).toFixed(1)}%)</span></div>
+            <div class="cm-box cm-tp" title="Vrais Positifs">${tp} <span style="font-size: 0.72rem; display:block;">TP (${(tp/total*100).toFixed(1)}%)</span></div>
+          </div>
+          <div style="margin-top: 10px; font-size: 0.82rem; display: flex; justify-content: space-between; color: var(--text-muted);">
+            <span>Rappel: <strong>${(m.recall.mean*100).toFixed(1)}%</strong></span>
+            <span>Précision: <strong>${(m.precision.mean*100).toFixed(1)}%</strong></span>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderFeatureImportances() {
+      const data = RAW_DATA[currentScenario];
+      const rfData = data['Random Forest (RF)']?.feature_importances;
+      const dtData = data['Arbre de Décision (DT)']?.feature_importances;
+
+      function renderList(targetId, featObj) {
+        const target = document.getElementById(targetId);
+        if (!featObj) {
+          target.innerHTML = '<div style="color: var(--text-dim);">Non disponible</div>';
+          return;
+        }
+        const entries = Object.entries(featObj).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        const maxVal = entries[0][1] || 1;
+        target.innerHTML = entries.map(([name, val]) => `
+          <div class="fi-item">
+            <div class="fi-label-row">
+              <span>${name}</span>
+              <span style="font-family: var(--font-mono);">${(val * 100).toFixed(2)}%</span>
+            </div>
+            <div class="fi-bar-bg">
+              <div class="fi-bar-fill" style="width: ${Math.max(5, (val / maxVal * 100))}%;"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      renderList('rfFeatureList', rfData);
+      renderList('dtFeatureList', dtData);
+    }
+
+    function updateCharts() {
+      const data = RAW_DATA[currentScenario];
+      const labels = Object.keys(data);
+
+      const accMeans = labels.map(k => data[k].accuracy.mean);
+      const f1Means = labels.map(k => data[k].f1_score.mean);
+      const precMeans = labels.map(k => data[k].precision.mean);
+      const recMeans = labels.map(k => data[k].recall.mean);
+      const rocAucMeans = labels.map(k => data[k].roc_auc.mean);
+      const apMeans = labels.map(k => data[k].ap.mean);
+
+      // Chart 1: Accuracy & F1
+      if (chartInstances.accF1) chartInstances.accF1.destroy();
+      chartInstances.accF1 = new Chart(document.getElementById('chartAccF1'), {
+        type: 'bar',
+        data: {
+          labels: labels.map(l => l.replace(/ \(.*\)/, '')),
+          datasets: [
+            {
+              label: 'Exactitude (Accuracy)',
+              data: accMeans,
+              backgroundColor: 'rgba(6, 182, 212, 0.7)',
+              borderRadius: 6,
+            },
+            {
+              label: 'F1-Score',
+              data: f1Means,
+              backgroundColor: 'rgba(239, 68, 68, 0.75)',
+              borderRadius: 6,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 1.0, grid: { color: 'rgba(255,255,255,0.06)' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Chart 2: Precision vs Recall
+      if (chartInstances.precRec) chartInstances.precRec.destroy();
+      chartInstances.precRec = new Chart(document.getElementById('chartPrecRec'), {
+        type: 'bar',
+        data: {
+          labels: labels.map(l => l.replace(/ \(.*\)/, '')),
+          datasets: [
+            {
+              label: 'Précision',
+              data: precMeans,
+              backgroundColor: 'rgba(139, 92, 246, 0.7)',
+              borderRadius: 6,
+            },
+            {
+              label: 'Rappel (Sensibilité)',
+              data: recMeans,
+              backgroundColor: 'rgba(16, 185, 129, 0.75)',
+              borderRadius: 6,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 1.0, grid: { color: 'rgba(255,255,255,0.06)' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Chart 3: ROC-AUC vs AP
+      if (chartInstances.rocAp) chartInstances.rocAp.destroy();
+      chartInstances.rocAp = new Chart(document.getElementById('chartRocAp'), {
+        type: 'bar',
+        data: {
+          labels: labels.map(l => l.replace(/ \(.*\)/, '')),
+          datasets: [
+            {
+              label: 'ROC-AUC',
+              data: rocAucMeans,
+              backgroundColor: 'rgba(245, 158, 11, 0.75)',
+              borderRadius: 6,
+            },
+            {
+              label: 'Average Precision (AP)',
+              data: apMeans,
+              backgroundColor: 'rgba(236, 72, 153, 0.7)',
+              borderRadius: 6,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 1.0, grid: { color: 'rgba(255,255,255,0.06)' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Chart 4: ROC Curves
+      if (chartInstances.rocCurves) chartInstances.rocCurves.destroy();
+      const colors = ['#ef4444', '#06b6d4', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#3b82f6'];
+      const topModels = ['Zero-R (Majoritaire)', 'One-R (1 Règle)', 'Naïve Bayes (NB)', 'Arbre de Décision (DT)', 'Régression Logistique (LR)', 'Random Forest (RF)', 'SVM (Support Vector Machine)'];
+
+      const rocDatasets = topModels.filter(m => data[m]).map((m, idx) => {
+        const r = data[m].roc_curve;
+        const pts = r.fpr.map((x, i) => ({ x: x, y: r.tpr[i] }));
+        return {
+          label: `${m} (AUC = ${r.auc})`,
+          data: pts,
+          borderColor: colors[idx % colors.length],
+          borderWidth: 2,
+          fill: false,
+          showLine: true,
+          pointRadius: 0,
+        };
+      });
+
+      // Add diagonal reference line
+      rocDatasets.push({
+        label: 'Aléatoire pur (AUC = 0.50)',
+        data: [{x: 0, y: 0}, {x: 1, y: 1}],
+        borderColor: 'rgba(255,255,255,0.3)',
+        borderDash: [5, 5],
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: false,
+      });
+
+      chartInstances.rocCurves = new Chart(document.getElementById('chartRocCurve'), {
+        type: 'scatter',
+        data: { datasets: rocDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'Taux de Faux Positifs (FPR)' } },
+            y: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'Taux de Vrais Positifs (TPR / Rappel)' } },
+          }
+        }
+      });
+
+      // Chart 5: PR Curves
+      if (chartInstances.prCurves) chartInstances.prCurves.destroy();
+      const prDatasets = topModels.filter(m => data[m]).map((m, idx) => {
+        const p = data[m].pr_curve;
+        const pts = p.recall.map((x, i) => ({ x: x, y: p.precision[i] }));
+        return {
+          label: `${m} (AP = ${p.ap})`,
+          data: pts,
+          borderColor: colors[idx % colors.length],
+          borderWidth: 2,
+          fill: false,
+          showLine: true,
+          pointRadius: 0,
+        };
+      });
+
+      chartInstances.prCurves = new Chart(document.getElementById('chartPrCurve'), {
+        type: 'scatter',
+        data: { datasets: prDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'Rappel (Recall)' } },
+            y: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'Précision (Precision)' } },
+          }
+        }
+      });
+    }
+
+    function updateAllViews() {
+      renderTable();
+      renderExtraTabs();
+      renderScenarioChart();
+      renderConfusionMatrices();
+      renderFeatureImportances();
+      updateCharts();
+    }
+
+    // Sorting utility for results table
+    let sortAsc = false;
+    function sortTable(colIndex) {
+      const table = document.getElementById('resultsTable');
+      const rows = Array.from(table.rows).slice(1);
+      sortAsc = !sortAsc;
+
+      rows.sort((r1, r2) => {
+        const t1 = r1.cells[colIndex].innerText.split('±')[0].trim();
+        const t2 = r2.cells[colIndex].innerText.split('±')[0].trim();
+        const n1 = parseFloat(t1);
+        const n2 = parseFloat(t2);
+
+        if (!isNaN(n1) && !isNaN(n2)) {
+          return sortAsc ? n1 - n2 : n2 - n1;
+        }
+        return sortAsc ? t1.localeCompare(t2) : t2.localeCompare(t1);
+      });
+
+      const tbody = document.getElementById('tableBody');
+      rows.forEach(r => tbody.appendChild(r));
+    }
+
+    // Initial load
+    window.addEventListener('DOMContentLoaded', () => {
+      Chart.defaults.color = '#94a3b8';
+      Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.08)';
+      updateAllViews();
+      const h = location.hash.slice(1);
+      if (h && document.getElementById(h)) switchTab(h);
+    });
+  </script>
+</body>
+</html>
