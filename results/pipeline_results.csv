@@ -1,0 +1,9 @@
+tache,modele,f1_macro_cv,f1_macro_test
+modele1,random_forest,1.0,1.0
+modele1,knn,1.0,1.0
+modele1,logistic_regression,0.9997428938008295,1.0
+modele1,svm,1.0,1.0
+modele2,random_forest,1.0,1.0
+modele2,knn,1.0,1.0
+modele2,logistic_regression,1.0,1.0
+modele2,svm,1.0,1.0
