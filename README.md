@@ -135,6 +135,28 @@ Les résultats montrent des performances très élevées pour plusieurs modèles
 
 Ces scores doivent être interprétés avec prudence et replacés dans le contexte du jeu de données. Des performances proches de 100 % justifient notamment une vérification approfondie des variables explicatives et de la capacité de généralisation sur des données indépendantes.
 
+### 8.5 Robustesse et limites
+
+| Scénario (modèle 1, Random Forest) | Bots détectés | Faux positifs |
+|---|---:|---:|
+| Référence | 100 % | 0 % |
+| Bruit modéré (0,3) | 96,8 % | 8,6 % |
+| Fort bruit (0,5) | 92,6 % | 20,5 % |
+
+Détection d'un profil absent de l'entraînement : `headless_browser` 0 %,
+`polite_scraper` 66 %, `brute_force` 87 %, `scanner` et `scraper` 100 %.
+
+**Limites :** la provenance des données n'est pas documentée. Les scores
+proches de 100 % ne garantissent pas la détection de nouveaux types de bots.
+
+### 8.6 Reproduire les résultats
+
+```bash
+python src/preprocessing.py
+python src/train.py
+python src/robustness.py
+pytest tests/test_current.py
+```
 ## 9. Organisation du groupe
 
 | Code étudiant / GitHub | Rôle |
