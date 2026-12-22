@@ -25,6 +25,7 @@ from scipy.stats import gaussian_kde
 from src.batch import page_batch
 from src.importance import page_importance
 from src.robustness_page import page_robustness
+from src.style import apply_style
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
@@ -46,6 +47,7 @@ st.set_page_config(
     layout="wide",
 )
 
+apply_style()
 BASE = Path(__file__).resolve().parent
 
 SEARCH_DIRS = [
