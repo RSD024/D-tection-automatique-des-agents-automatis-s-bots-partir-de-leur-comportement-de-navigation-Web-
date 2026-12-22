@@ -22,6 +22,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from scipy.stats import gaussian_kde
+from src.batch import page_batch
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
@@ -340,6 +341,7 @@ page = st.sidebar.radio(
         "🔍 Exploration",
         "🏆 Performances des modèles",
         "⚡ Prédiction en direct",
+        "📂 Prédiction par lot",
     ],
 )
 
@@ -795,7 +797,7 @@ def page_explore():
     ).columns.tolist()
 
     cat_cols = df.select_dtypes(
-        include=["object", "category", "bool"]
+        exclude="number"
     ).columns.tolist()
 
     if not num_cols:
@@ -1654,6 +1656,7 @@ PAGES = {
     "🔍 Exploration": page_explore,
     "🏆 Performances des modèles": page_performance,
     "⚡ Prédiction en direct": page_predict,
+    "📂 Prédiction par lot": lambda: page_batch(model1, model2, FEATURES),
 }
 
 PAGES[page]()
