@@ -23,6 +23,8 @@ import streamlit as st
 
 from scipy.stats import gaussian_kde
 from src.batch import page_batch
+from src.importance import page_importance
+from src.robustness_page import page_robustness
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
@@ -342,6 +344,8 @@ page = st.sidebar.radio(
         "🏆 Performances des modèles",
         "⚡ Prédiction en direct",
         "📂 Prédiction par lot",
+        "🧩 Importance des variables",
+        "🛡️ Robustesse",
     ],
 )
 
@@ -1657,6 +1661,8 @@ PAGES = {
     "🏆 Performances des modèles": page_performance,
     "⚡ Prédiction en direct": page_predict,
     "📂 Prédiction par lot": lambda: page_batch(model1, model2, FEATURES),
+    "🧩 Importance des variables": lambda: page_importance(model1, model2, FEATURES),  
+    "🛡️ Robustesse": page_robustness,  
 }
 
 PAGES[page]()
