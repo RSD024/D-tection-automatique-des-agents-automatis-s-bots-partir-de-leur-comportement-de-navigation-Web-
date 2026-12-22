@@ -149,13 +149,20 @@ Détection d'un profil absent de l'entraînement : `headless_browser` 0 %,
 **Limites :** la provenance des données n'est pas documentée. Les scores
 proches de 100 % ne garantissent pas la détection de nouveaux types de bots.
 
+#### Pourquoi des scores proches de 100 % ?
+
+Sur nos données, les profils connus sont très faciles à distinguer. Nous avons
+donc testé la robustesse : quand le profil `headless_browser` est absent de
+l'entraînement, aucune de ses sessions n'est détectée. Nos scores ne
+garantissent donc pas la détection de nouveaux types de bots.
+
 ### 8.6 Reproduire les résultats
 
 ```bash
 python src/preprocessing.py
 python src/train.py
 python src/robustness.py
-pytest tests/test_current.py
+pytest tests/test_current.py tests/test_batch.py
 ```
 ## 9. Organisation du groupe
 
