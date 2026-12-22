@@ -12,3 +12,4 @@ __pycache__/
 
 # Configuration VS Code
 .vscode/
+models/pipeline_*.pkl

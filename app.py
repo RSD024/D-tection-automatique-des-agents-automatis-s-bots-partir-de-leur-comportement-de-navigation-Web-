@@ -1,4 +1,3 @@
-
 """
 Dashboard Streamlit — Détection et classification de sessions de bots
 ======================================================================
@@ -23,6 +22,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from scipy.stats import gaussian_kde
+from src.batch import page_batch
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
@@ -136,10 +136,10 @@ PRESETS = {
 
 FILES = {
     "raw": ["bot_sessions.csv"],
-    "train_m1": ["train.csv"],
-    "test_m1": ["test.csv"],
-    "train_m2": ["train (1).csv", "train_1.csv"],
-    "test_m2": ["test (1).csv", "test_1.csv"],
+    "train_m1": ["modele1/train.csv"],
+    "test_m1": ["modele1/test.csv"],
+    "train_m2": ["modele2/train.csv"],
+    "test_m2": ["modele2/test.csv"],
     "results": [
         "evaluation_results.csv",
         "results/evaluation_results.csv",
@@ -193,11 +193,6 @@ def get_dataset(key: str) -> pd.DataFrame | None:
 @st.cache_resource(show_spinner=False)
 def load_model_path(path: str):
     return joblib.load(path)
-
-
-@st.cache_resource(show_spinner=False)
-def load_model_bytes(data: bytes):
-    return joblib.load(io.BytesIO(data))
 
 
 def discover_models() -> list[Path]:
@@ -346,6 +341,7 @@ page = st.sidebar.radio(
         "🔍 Exploration",
         "🏆 Performances des modèles",
         "⚡ Prédiction en direct",
+        "📂 Prédiction par lot",
     ],
 )
 
@@ -418,22 +414,12 @@ with st.sidebar.expander("🧠 Modèles", expanded=True):
             key=f"sel_{key}",
         )
 
-        uploaded = st.file_uploader(
-            f"Importer un modèle ({title})",
-            type=["pkl", "joblib"],
-            key=f"up_{key}",
-        )
-
         model = None
         source = None
 
         try:
 
-            if uploaded is not None:
-                model = load_model_bytes(uploaded.getvalue())
-                source = uploaded.name
-
-            elif choice != options[0]:
+            if choice != options[0]:
                 model = load_model_path(choice)
                 source = Path(choice).name
 
@@ -811,7 +797,7 @@ def page_explore():
     ).columns.tolist()
 
     cat_cols = df.select_dtypes(
-        include=["object", "category", "bool"]
+        exclude="number"
     ).columns.tolist()
 
     if not num_cols:
@@ -1563,7 +1549,7 @@ def page_predict():
 
                     else:
 
-                        st.success("🧑 SESSION HUMAINE")
+                        st.success("✅ NON-BOT")
 
                     if hasattr(model1, "predict_proba"):
 
@@ -1598,7 +1584,9 @@ def page_predict():
             # Modèle 2 : profil du bot
             # ----------------------------------------------
 
-            if model2 is not None:
+            show_profile = model1 is None or str(model1.predict(X)[0]) == "1"
+
+            if model2 is not None and show_profile:
 
                 with c2:
 
@@ -1668,6 +1656,7 @@ PAGES = {
     "🔍 Exploration": page_explore,
     "🏆 Performances des modèles": page_performance,
     "⚡ Prédiction en direct": page_predict,
+    "📂 Prédiction par lot": lambda: page_batch(model1, model2, FEATURES),
 }
 
 PAGES[page]()
