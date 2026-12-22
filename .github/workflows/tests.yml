@@ -9,4 +9,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: pytest tests/test_current.py
+      - run: pytest tests/test_current.py tests/test_batch.py
